@@ -25,6 +25,9 @@
 #include "audio.h"
 
 #include "driver/bk4819.h"
+#ifdef ENABLE_K10
+#include "driver/k10_rgb.h"
+#endif
 #include "driver/gpio.h"
 #include "driver/system.h"
 #include "driver/systick.h"
@@ -487,23 +490,18 @@ void BK4819_ToggleGpioOut(BK4819_GPIO_PIN_t Pin, bool bSet)
 #ifdef ENABLE_K10
 /* The RGB LED is the LCD backlight (stock 0x801a710: it switches together
  * with the backlight, red on TX, green on RX, the menu colour otherwise).
- * PA13 is the keypad light. Plain GPIO, no PWM: the DMA PWM flickered and
- * was audible. */
+ * PA13 is the keypad light, plain GPIO: the DMA PWM flickered and was
+ * audible. The RGB channels use timer PWM (k10_rgb.c). */
 static uint8_t k10_rgb_flags;   /* bit0 RX, bit1 TX, bit7 backlight on */
 
 static void k10_rgb_apply(void)
 {
-    bool r = false, g = false, b = false;
-    if (k10_rgb_flags & 0x80u) {
-        if (k10_rgb_flags & 2u)      r = true;
-        else if (k10_rgb_flags & 1u) g = true;
-        else                         r = g = b = true;
-    } else if (k10_rgb_flags & 2u) {
-        r = true;   /* allow red LED pulse in deep sleep / TX when backlight is off */
-    }
-    if (r) LL_GPIO_SetOutputPin(GPIOB, LL_GPIO_PIN_6);  else LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_6);
-    if (g) LL_GPIO_SetOutputPin(GPIOA, LL_GPIO_PIN_15); else LL_GPIO_ResetOutputPin(GPIOA, LL_GPIO_PIN_15);
-    if (b) LL_GPIO_SetOutputPin(GPIOB, LL_GPIO_PIN_5);  else LL_GPIO_ResetOutputPin(GPIOB, LL_GPIO_PIN_5);
+    if (k10_rgb_flags & 2u)          /* TX shows with the backlight off too */
+        K10_RGB_Output(K10_COLOR_TX);
+    else if (k10_rgb_flags & 0x80u)
+        K10_RGB_Output((k10_rgb_flags & 1u) ? K10_COLOR_RX : K10_COLOR_DISPLAY);
+    else
+        K10_RGB_Output(K10_COLOR_OFF);
     if (k10_rgb_flags & 0x80u) LL_GPIO_SetOutputPin(GPIOA, LL_GPIO_PIN_13);
     else                       LL_GPIO_ResetOutputPin(GPIOA, LL_GPIO_PIN_13);
 }
@@ -560,9 +558,9 @@ bool BK4819_IsGpioOutSet(BK4819_GPIO_PIN_t Pin)
 {
 #ifdef ENABLE_K10
     if (Pin == BK4819_GPIO6_PIN2_GREEN)
-        return LL_GPIO_IsOutputPinSet(GPIOA, LL_GPIO_PIN_15);
+        return (k10_rgb_flags & 1u) != 0;
     if (Pin == BK4819_GPIO5_PIN1_RED)
-        return LL_GPIO_IsOutputPinSet(GPIOB, LL_GPIO_PIN_6);
+        return (k10_rgb_flags & 2u) != 0;
 #endif
     return (gBK4819_GpioOutState & (0x40u >> Pin)) != 0;
 }

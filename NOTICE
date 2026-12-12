@@ -77,13 +77,17 @@ Pro. It is based on the K10 Pro port by f0c:
   https://github.com/f0c/uv-k10-pro-firmware-custom
 
 Changes made by 7qbit (2026): transmit lock for receive-only builds, factory
-squelch thresholds on the K10, name and version, backup and flashing tools,
-documentation. Files modified or added relative to the port (commit 2e5a9629):
+squelch thresholds on the K10, RGB colour settings, icon menu, name and
+version, backup and flashing tools, documentation. Files modified or added relative to the port (commit 2e5a9629):
 
   .github/workflows/  .gitignore  CMakeLists.txt  CMakePresets.json
   compile-firmware.sh  README.md  NOTICE
   App/driver/bk4829.c  App/driver/k10_tx_guard.h  App/radio.c
   App/ui/welcome.c  App/ui/menu.c  App/app/menu.c  App/version.h
+  App/CMakeLists.txt  App/settings.c  App/app/app.c  App/app/k10_audio.c
+  App/app/k10_color.c  App/app/k10_color.h  App/driver/backlight.c
+  App/driver/k10_rgb.c  App/driver/k10_rgb.h  App/ui/menu.h
+  App/ui/menu_list.def  App/ui/k10_menu_grid.c  App/ui/k10_menu_grid.h
   tools/k10backup/  tools/k10flash/
 
 License and endorsement notice

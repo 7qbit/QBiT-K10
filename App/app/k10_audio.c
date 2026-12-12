@@ -15,6 +15,7 @@
 #include "app/k10_aprs_rx.h"
 #include "ui/ui.h"
 #include "driver/k10_ble.h"
+#include "driver/k10_rgb.h"
 #include "board.h"
 #include "functions.h"
 #include "py32f071_ll_adc.h"
@@ -26,7 +27,7 @@
 #define AU_N      64u
 #define AU_TIM    TIM3
 #define AU_DMA_CH LL_DMA_CHANNEL_1          /* 2 UART/GPS, 3 voice, 4/5 flash, 6 BLE, 7 backlight */
-#define AU_ARR    3636u                     /* 48 MHz / 3636 = 13.2013 kHz */
+#define AU_ARR    K10_RGB_PWM_ARR           /* 48 MHz / 3636 = 13.2013 kHz */
 #define AU_SLOTS  3u                        /* frames waiting: 120 ms (a phone command costs ~1.5 frames) */
 #define AU_WRAP   255u                      /* head/tail run 0..254: a multiple of AU_SLOTS */
 #define AU_NEXT(x) ((uint8_t)((x) + 1u >= AU_WRAP ? 0u : (x) + 1u))
@@ -228,8 +229,7 @@ static void capture_stop(void)
 {
     if (!au_on)
         return;
-    au_on = false;
-    LL_TIM_DisableCounter(AU_TIM);
+    au_on = false;                          /* TIM3 keeps running: blue PWM */
     NVIC_DisableIRQ(DMA1_Channel1_IRQn);
     LL_DMA_DisableChannel(DMA1, AU_DMA_CH);
     /* give the regular group back to the battery (as BOARD_ADC_Init) */

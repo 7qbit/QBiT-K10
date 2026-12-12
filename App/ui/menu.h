@@ -139,6 +139,9 @@ enum
     MENU_K10_BLE,
     MENU_K10_CLOCK,
     MENU_K10_TZ,
+    MENU_K10_COL_DSP,  // same order as K10_COLOR_*
+    MENU_K10_COL_RX,
+    MENU_K10_COL_TX,
 #endif
     #ifdef ENABLE_FEAT_F4HWN_SCAN_FASTER
         MENU_SET_SCN,

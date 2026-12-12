@@ -21,6 +21,9 @@
 #ifdef ENABLE_FMRADIO
     #include "app/fm.h"
 #endif
+#ifdef ENABLE_K10
+#include "driver/k10_rgb.h"
+#endif
 #include "driver/bk1080.h"
 #include "driver/bk4819.h"
 #include "driver/py25q16.h"
@@ -58,6 +61,9 @@ void SETTINGS_InitEEPROM(bool preserve_display_mode)
 void SETTINGS_InitEEPROM(void)
 #endif
 {
+#ifdef ENABLE_K10
+    K10_RGB_Load();
+#endif
     uint8_t Data[16] = {0};
 
     //

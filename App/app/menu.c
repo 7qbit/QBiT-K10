@@ -17,7 +17,10 @@
 #include <string.h>
 
 #if !defined(ENABLE_OVERLAY)
-    #include "py32f0xx.h"
+    #ifdef ENABLE_K10
+#include "app/k10_color.h"
+#endif
+#include "py32f0xx.h"
 #endif
 #include "app/dtmf.h"
 #if defined(ENABLE_FEAT_F4HWN_MULTIBOOT_HOT_CFG) && defined(ENABLE_FMRADIO_EMBEDDED)
@@ -1568,7 +1571,11 @@ static void MENU_Key_0_to_9(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
         if (value > 0 && value <= allCount)
         {
             gMenuCategory  = CAT_ALL;
+#ifdef ENABLE_K10
+            gMenuCatCursor = 0;                    // All is the first icon
+#else
             gMenuCatCursor = gMenuListCount - 1;   // All = derniere entree de gCatOrder
+#endif
             UI_MENU_BuildView();
             gMenuLevel     = MENU_LEVEL_ITEMS;
             gMenuCursor    = value - 1;
@@ -1926,6 +1933,11 @@ static void MENU_Key_MENU(const bool bKeyPressed, const bool bKeyHeld)
         if (m == MENU_K10_CLOCK) {             /* own full-screen editor on the main screen */
             K10_Clock_EditStart();
             gRequestDisplayScreen = DISPLAY_MAIN;
+            return;
+        }
+        if (m >= MENU_K10_COL_DSP && m <= MENU_K10_COL_TX) {
+            gIsInSubMenu = true;
+            K10_COLOR_Begin((uint8_t)(m - MENU_K10_COL_DSP));
             return;
         }
 #endif
@@ -2350,6 +2362,13 @@ static void MENU_Key_UP_DOWN(bool bKeyPressed, bool bKeyHeld, int8_t Direction)
 
 void MENU_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 {
+#ifdef ENABLE_K10
+    if (K10_COLOR_Active()) {
+        K10_COLOR_Key(Key, bKeyPressed, bKeyHeld);
+        return;
+    }
+#endif
+
     switch (Key)
     {
         case KEY_0...KEY_9:

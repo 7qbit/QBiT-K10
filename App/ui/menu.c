@@ -18,6 +18,11 @@
 #include <string.h>
 #include <stdlib.h>
 
+#ifdef ENABLE_K10
+#include "app/k10_color.h"
+#include "driver/k10_rgb.h"
+#include "ui/k10_menu_grid.h"
+#endif
 #include "../app/action.h"
 #include "../app/dtmf.h"
 #include "../app/menu.h"
@@ -548,6 +553,9 @@ static const uint8_t CatPower[]   = {
 #endif
 };
 static const uint8_t CatDisplay[] = {
+#ifdef ENABLE_K10
+    MENU_K10_COL_DSP, MENU_K10_COL_RX, MENU_K10_COL_TX,
+#endif
     MENU_MDF, MENU_PONMSG, MENU_ABR,
 #ifndef ENABLE_K10
     MENU_ABR_MIN, MENU_ABR_MAX,
@@ -639,6 +647,14 @@ uint8_t UI_MENU_CategoryItemCount(uint8_t cat)
 // gMenuListCount = leur nombre. Service n'apparait que si gF_LOCK.
 void UI_MENU_BuildCategoryScreen(void)
 {
+#ifdef ENABLE_K10
+    // grid positions, in the order of the K10_ICON_* artwork
+    static const uint8_t grid[K10_ICON_COUNT] = {
+        CAT_ALL, CAT_K10, CAT_CHANNELS, CAT_SCAN, CAT_KEYS, CAT_DISPLAY, CAT_AUDIO, CAT_RADIO
+    };
+    memcpy(gCatOrder, grid, sizeof(grid));
+    gMenuListCount = K10_ICON_COUNT;
+#else
     gMenuListCount = 0;
     for (uint8_t c = 0; c < CAT_COUNT; c++)
     {
@@ -646,9 +662,11 @@ void UI_MENU_BuildCategoryScreen(void)
             continue;
         gCatOrder[gMenuListCount++] = c;
     }
+#endif
 }
 
 // Rendu de l'ecran des categories (niveau 1).
+#ifndef ENABLE_K10
 static void UI_MENU_DrawCategories(void)
 {
     char str[16];
@@ -690,6 +708,7 @@ static void UI_MENU_DrawCategories(void)
 
     ST7565_BlitFullScreen();
 }
+#endif
 #endif
 
 // Construit la "vue" courante = table position affichee -> index MenuList.
@@ -893,9 +912,21 @@ void UI_DisplayMenu(void)
     // The status bar shows the menu level / category capsule: refresh it.
     gUpdateStatus = true;
 
+#ifdef ENABLE_K10
+    if (K10_COLOR_Active())
+    {
+        K10_COLOR_Draw();
+        return;
+    }
+#endif
+
     if (gMenuLevel == MENU_LEVEL_CAT)
     {
+#ifdef ENABLE_K10
+        UI_K10_DrawMenuGrid((uint8_t)gMenuCursor);
+#else
         UI_MENU_DrawCategories();
+#endif
         return;
     }
 #endif
@@ -1247,6 +1278,13 @@ void UI_DisplayMenu(void)
         case MENU_K10_APOS:
             MENU_SET_CHOICES(gSubMenu_K10_APOS);
             goto copy_menu_choice;
+        case MENU_K10_COL_DSP:
+        case MENU_K10_COL_RX:
+        case MENU_K10_COL_TX: {
+            const uint8_t *rgb = gK10Colors[m - MENU_K10_COL_DSP];
+            sprintf(String, "R %u\nG %u\nB %u", rgb[0], rgb[1], rgb[2]);
+            break;
+        }
 #endif
 
 #if defined(ENABLE_FEAT_F4HWN) && defined(ENABLE_FEAT_F4HWN_LOGO_SAV)

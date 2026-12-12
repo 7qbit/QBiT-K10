@@ -75,6 +75,9 @@ enable_feature(ENABLE_K10
     driver/k10_ble.c
     driver/k10_inject.c
     app/k10_clock.c
+    app/k10_color.c
+    driver/k10_rgb.c
+    ui/k10_menu_grid.c
     app/k10_proto.c
     app/k10_audio.c
     app/k10_aprs.c

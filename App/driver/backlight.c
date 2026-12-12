@@ -61,9 +61,11 @@ static void BACKLIGHT_Sound(void)
 
 #ifdef ENABLE_K10
 
+#include "driver/k10_rgb.h"
+
 void BACKLIGHT_InitHardware(void)
 {
-    /* K10: RGB LCD backlight + PA13 keypad light, plain GPIO on/off only */
+    K10_RGB_Init();     /* PA13 keypad light stays plain GPIO */
 }
 
 void BACKLIGHT_UpdateTickless(void)

@@ -133,6 +133,9 @@
     MENU_ITEM("BLE",         MENU_K10_BLE       )
     MENU_ITEM("Clock",       MENU_K10_CLOCK     )
     MENU_ITEM("TimeZn",      MENU_K10_TZ        )
+    MENU_ITEM("ColDsp",      MENU_K10_COL_DSP   )
+    MENU_ITEM("ColRX",       MENU_K10_COL_RX    )
+    MENU_ITEM("ColTX",       MENU_K10_COL_TX    )
 #endif
 #ifdef ENABLE_FEAT_F4HWN_SLEEP
     MENU_ITEM("SetOff",       MENU_SET_OFF      )

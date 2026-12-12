@@ -18,6 +18,9 @@
 #include <stdint.h>
 #include <string.h>
 
+#ifdef ENABLE_K10
+#include "app/k10_color.h"
+#endif
 #include "app/action.h"
 
 #ifdef ENABLE_AIRCOPY
@@ -2036,6 +2039,7 @@ void APP_TimeSlice10ms(void)
 #ifdef ENABLE_K10
     K10_BLE_Service10ms();
     K10_AUDIO_Service10ms();
+    K10_COLOR_Service10ms();
     K10_APRS_Service10ms();
     if (UART_IsCommandAvailable(UART_PORT_BLE))
         UART_HandleCommand(UART_PORT_BLE);
