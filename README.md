@@ -1,0 +1,86 @@
+# QBiT-K10
+
+> [!CAUTION]
+> ## 🚧🛑 Testing in progress: do not install 🛑🚧
+> ⛔ This firmware is not recommended for installation by anyone. 🧪 It is unfinished and barely tested.
+> 👉 Wait for a final F4HWN firmware for the K10 Pro ⏳ or for our stable release `v1.0.0<F7` ✅
+
+Firmware for the Quansheng UV-K10 Pro, a fork of
+[F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0 based on the
+[K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
+
+Version `v0.2.0<F7` (PreStable).
+
+## Hardware
+
+| Part | Value |
+|---|---|
+| MCU | PY32F071, Cortex-M0+, 128 KiB flash, 16 KiB SRAM |
+| Radio | BK4829; BK1080; Si4732 on some variants |
+| External flash | 4 MiB SPI (from board photos); the firmware stays in the lower 2 MiB |
+| Bootloader | `0x08000000`, 8 KiB, never written; tested with version 8.02.05 |
+| Application | `0x08002000`, 120 KiB |
+| Calibration | external flash `0x020000`, read only |
+| Settings of this firmware | external flash from `0x0C0000` |
+
+The power switch does not cut the supply; the firmware has to watch PB7.
+
+## Changes to the port
+
+- `K10Test` preset: transmit lock at the BK4829 register write.
+- Squelch uses the factory calibration of the radio unchanged (not yet tested on the radio).
+- Read-only flash backup and a flasher with image checks (`tools/`).
+
+## Build
+
+Requires Docker.
+
+```sh
+./compile-firmware.sh K10Test                        # receive only
+python3 tools/k10flash/check_image.py build/K10Test
+```
+
+The `K10` preset can transmit.
+
+## Backup before flashing
+
+Radio switched on with stock firmware, connected over USB-C (macOS or Linux):
+
+```sh
+python3 tools/k10backup/k10_backup.py --port /dev/cu.usbmodem...
+```
+
+This covers `0x000000-0x1FEFFF`. Keep the stock firmware file as well.
+
+## Flashing
+
+Switch the radio on while holding PTT to enter the bootloader, then write the `.bin` over
+USB-C. Stock restore and a test build have been flashed with
+[f0c's web flasher](https://f0c.github.io/uv-k10-pro-flasher/). `tools/k10flash/flash_k10.py`
+has not been used on hardware.
+
+If the radio ignores the power switch: remove battery and USB for 30 s, set the switch to on,
+hold PTT, insert the battery and connect USB.
+
+## Test status (one radio, Si4732 variant)
+
+| Area | State |
+|---|---|
+| Stock backup and restore, flashing, start-up, keys | tested |
+| Squelch, knobs, receive audio, power switch | open |
+| Transmit, overlay apps, APRS, Bluetooth, GNSS | not tested |
+
+## Transmitting
+
+You are responsible for every transmission and must follow your local rules. With F Lock
+`DEFAULT` the K10 port transmits on 144-148 MHz and 430-440 MHz only. Widening this is not
+advised: the transmitter is not calibrated for other bands.
+
+## License
+
+[Apache License 2.0](LICENSE); attribution in [NOTICE](NOTICE). `tools/m5stack/` is
+GPL-3.0. Not affiliated with or endorsed by Quansheng.
+
+---
+
+The **F7** in the version number stands for the author's name.
