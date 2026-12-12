@@ -6,7 +6,7 @@
 > 👉 Wait for a final F4HWN firmware for the K10 Pro ⏳ or for our stable release `v1.0.0<F7` ✅
 
 Firmware for the Quansheng UV-K10 Pro, a fork of
-[F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0 based on the
+[F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
 Version `v0.2.0<F7` (PreStable).
@@ -92,4 +92,5 @@ GPL-3.0. Not affiliated with or endorsed by Quansheng.
 
 ---
 
-The **F7** in the version number stands for the author's name.
+The **F7** in the version number stands for the author's name and the version of the
+build this fork started from: F4HWN v7.0.0.
