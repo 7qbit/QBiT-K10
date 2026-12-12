@@ -9,7 +9,7 @@ Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v0.2.0<F7` (PreStable).
+Version `v0.3.0<F7` (PreStable).
 
 ## Hardware
 
@@ -34,7 +34,11 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 ## Changes to the port
 
 - `K10Test` preset: transmit lock at the BK4829 register write.
-- Squelch uses the factory calibration of the radio unchanged (not yet tested on the radio).
+- Squelch uses the factory calibration of the radio unchanged.
+- Menu categories as eight icons with the name in the bottom bar. The categories Power,
+  Timers and DTMF are gone, their settings remain under All.
+- RGB colours for display, receive and transmit (menu Display: `ColDsp`, `ColRX`, `ColTX`),
+  driven by timer PWM.
 - Read-only flash backup and a flasher with image checks (`tools/`).
 
 ## Build
@@ -46,7 +50,7 @@ Requires Docker.
 python3 tools/k10flash/check_image.py build/K10Test
 ```
 
-The `K10` preset can transmit.
+The `K10` preset can transmit. Released binaries are receive only.
 
 ## Backup before flashing
 
@@ -76,7 +80,9 @@ hold PTT, insert the battery and connect USB.
 | Area | State |
 |---|---|
 | Stock backup and restore, flashing, start-up, keys | tested |
-| Squelch, knobs, receive audio, power switch | open |
+| Squelch | tested |
+| Colour settings, icon menu | not yet confirmed |
+| Knobs, receive audio, power switch | open |
 | Transmit, overlay apps, APRS, Bluetooth, GNSS | not tested |
 
 ## Transmitting
