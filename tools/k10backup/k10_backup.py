@@ -122,6 +122,11 @@ class Link:
         termios.tcflush(self.fd, termios.TCIOFLUSH)
 
     def close(self):
+        # Linux keeps the exclusive flag as long as anyone else holds the port.
+        try:
+            fcntl.ioctl(self.fd, termios.TIOCNXCL)
+        except OSError:
+            pass  # device already gone
         os.close(self.fd)
 
     def send(self, body):

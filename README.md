@@ -62,8 +62,11 @@ This covers `0x000000-0x1FEFFF`. Keep the stock firmware file as well.
 
 Switch the radio on while holding PTT to enter the bootloader, then write the `.bin` over
 USB-C. Stock restore and a test build have been flashed with
-[f0c's web flasher](https://f0c.github.io/uv-k10-pro-flasher/). `tools/k10flash/flash_k10.py`
-has not been used on hardware.
+[f0c's web flasher](https://f0c.github.io/uv-k10-pro-flasher/) and with `tools/k10flash`:
+
+```sh
+python3 tools/k10flash/flash_k10.py build/K10Test/QBiT-K10-test.bin
+```
 
 If the radio ignores the power switch: remove battery and USB for 30 s, set the switch to on,
 hold PTT, insert the battery and connect USB.

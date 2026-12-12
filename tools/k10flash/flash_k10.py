@@ -3,7 +3,7 @@
 
 Sends only 0x02D8 and 0x02C1. The first 0x02C1 erases the whole application.
 Accepts the stock 8.02.16 file or a build with a manifest from check_image.py.
-This tool has not been used on hardware yet.
+Used once on a K10 Pro with bootloader 8.02.05, from macOS.
 """
 import argparse
 import glob
