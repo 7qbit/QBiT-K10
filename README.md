@@ -25,6 +25,12 @@ Version `v0.2.0<F7` (PreStable).
 
 The power switch does not cut the supply; the firmware has to watch PB7.
 
+<p align="center">
+  <img src=".github/assets/uv-k10-pro.jpg" width="360" alt="Quansheng UV-K10 Pro">
+  <br>
+  <sub>Manufacturer's product image © Quansheng, showing the stock firmware. Not covered by this project's license.</sub>
+</p>
+
 ## Changes to the port
 
 - `K10Test` preset: transmit lock at the BK4829 register write.
