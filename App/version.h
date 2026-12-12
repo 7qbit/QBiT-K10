@@ -31,6 +31,7 @@ extern const char BuildCommit[];
 #endif
 
 #ifdef ENABLE_K10
-/* QBiT-K10 version, shown at power-on */
+/* QBiT-K10 name and version, shown at power-on and in SysInf */
+#define K10_FIRMWARE_NAME "QBiT-K10"
 #define K10_BLE_VERSION "0.2.0<F7"
 #endif

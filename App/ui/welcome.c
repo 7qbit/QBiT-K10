@@ -323,7 +323,7 @@ void UI_DisplayWelcome(void)
 
 #ifdef ENABLE_FEAT_F4HWN
 #ifdef ENABLE_K10
-        static const char kCapsule[] = "QBiT-K10 v" K10_BLE_VERSION;
+        static const char kCapsule[] = K10_FIRMWARE_NAME " v" K10_BLE_VERSION;
 #else
         const char *const kCapsule = DisplayVersion;
 #endif

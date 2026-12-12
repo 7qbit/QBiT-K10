@@ -1481,6 +1481,7 @@ void UI_DisplayMenu(void)
             // SysInf is paginated. Pages appear in this order, only when their
             // feature flag is enabled:
             //   0          -> identity
+            //   next       -> Credits               (ENABLE_K10)
             //   next       -> Build date/time         (ENABLE_FEAT_F4HWN)
             //   next       -> Battery                 (ENABLE_FEAT_F4HWN)
             //   next       -> Flash / SRAM usage      (ENABLE_FEAT_F4HWN_MEM)
@@ -1492,7 +1493,11 @@ void UI_DisplayMenu(void)
             if (page == p++) {
                 // Page 0: firmware identity.
 #ifdef ENABLE_FEAT_F4HWN
+#ifdef ENABLE_K10
+                strcpy(String, K10_FIRMWARE_NAME "\nv" K10_BLE_VERSION);
+#else
                 sprintf(String, "%s\n%s", AUTHOR_STRING_2, DISPLAY_VERSION_STRING_2);
+#endif
                 UI_PrintStringSmallNormal(Edition, menu_item_x1 - 1, menu_item_x2, 6);
 #ifdef ENABLE_FEAT_F4HWN_MULTIBOOT
                 /* Two 3x5 inverse-capsule labels on one line (scan-list "label"
@@ -1536,6 +1541,17 @@ void UI_DisplayMenu(void)
 #endif
                 break;
             }
+#ifdef ENABLE_K10
+            if (page == p++) {
+                strcpy(top_right_badge, "ABOUT");
+                UI_PrintStringSmallNormal("by 7qbit", menu_item_x1 - 1, menu_item_x2, 3);
+                UI_PrintStringSmallNormal("on F4HWN", menu_item_x1 - 1, menu_item_x2, 5);
+                UI_PrintStringSmallNormal(VERSION_STRING_2, menu_item_x1 - 1, menu_item_x2, 6);
+
+                already_printed = true;
+                break;
+            }
+#endif
 #ifdef ENABLE_FEAT_F4HWN
             if (page == p++) {
                 strcpy(top_right_badge, "BUILD");

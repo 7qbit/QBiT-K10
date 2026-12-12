@@ -83,7 +83,7 @@ documentation. Files modified or added relative to the port (commit 2e5a9629):
   .github/workflows/  .gitignore  CMakeLists.txt  CMakePresets.json
   compile-firmware.sh  README.md  NOTICE
   App/driver/bk4829.c  App/driver/k10_tx_guard.h  App/radio.c
-  App/ui/welcome.c  App/version.h
+  App/ui/welcome.c  App/ui/menu.c  App/app/menu.c  App/version.h
   tools/k10backup/  tools/k10flash/
 
 License and endorsement notice
