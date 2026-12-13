@@ -608,7 +608,12 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
                 return;
             }
             
+#ifdef ENABLE_K10
+            // 7 s to type the next digit
+            gKeyInputCountdown = gInputBoxIndex >= totalDigits ? key_input_timeout_500ms / 16 : 7000 / 500;
+#else
             gKeyInputCountdown = key_input_timeout_500ms / (gInputBoxIndex >= totalDigits ? 16 : 3);
+#endif
 
             if (gInputBoxIndex > totalDigits) {
                 gInputBoxIndex = totalDigits;

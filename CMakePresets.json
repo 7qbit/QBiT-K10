@@ -145,6 +145,7 @@
             "inherits": "K10",
             "cacheVariables": {
                 "ENABLE_K10_TX": false,
+                "ENABLE_FEAT_F4HWN_K5VIEWER": true,
                 "ENABLE_FEAT_F4HWN_MULTIBOOT": false,
                 "ENABLE_FEAT_F4HWN_MULTIBOOT_HOT_CFG": false,
                 "ENABLE_FEAT_F4HWN_MULTIBOOT_OVERLAY": false,
