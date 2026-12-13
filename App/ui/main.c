@@ -1500,35 +1500,33 @@ static void UI_PrintActionPickerLabel(uint8_t index, uint8_t line, bool big)
 
 #ifdef ENABLE_K10
 // A / B view: each block ends in a dark bar, name left, settings right.
-static void UI_MAIN_DrawK10Badge(const char *text, unsigned line)
+static void UI_MAIN_DrawK10Badge(const char *text, unsigned x, unsigned line)
 {
-    const unsigned y = line * 8u;
+    const unsigned y     = line * 8u;
+    const unsigned width = 4u * strlen(text) + 3u;
 
-    K10_Fill(9, y, 4u * strlen(text) + 3u, 7, K10_SET);
-    GUI_DisplaySmallest(text, 11, (uint8_t)(y + 1u), false, false);
+    K10_Fill(x, y, width, 7, K10_SET);
+    K10_Fill(x, y, 1, 1, K10_CLEAR);                   // round the corners
+    K10_Fill(x + width - 1u, y, 1, 1, K10_CLEAR);
+    K10_Fill(x, y + 6u, 1, 1, K10_CLEAR);
+    K10_Fill(x + width - 1u, y + 6u, 1, 1, K10_CLEAR);
+    GUI_DisplaySmallest(text, x + 2u, (uint8_t)(y + 1u), false, false);
 }
 
-// Memory channel: house and name above, frequency below
+// Memory channel: name in a capsule, frequency below, both in the 3x5 font
 static void UI_MAIN_DrawK10Memory(unsigned line, uint16_t channel, uint32_t frequency)
 {
-    static const uint8_t house[7] = { 0x08, 0x7C, 0x7E, 0x1F, 0x7E, 0x7C, 0x08 };  // columns
     const unsigned x = 34;
-    const unsigned y = line * 8u;
     char name[16];
-
-    for (unsigned i = 0; i < sizeof(house); i++)
-        for (unsigned j = 0; j < 7; j++)
-            if (house[i] & (1u << j))
-                K10_Pixel(x + i, y + j, K10_SET);
 
     SETTINGS_FetchChannelName(name, channel);
     if (name[0] == '\0')
         sprintf(name, "CH-%04u", channel + 1u);
     name[10] = '\0';
-    K10_TextBold(x + sizeof(house) + K10_TEXT_PITCH, y, name);
+    UI_MAIN_DrawK10Badge(name, x, line);
 
     sprintf(name, "%u.%05u", frequency / 100000, frequency % 100000);
-    K10_Text(x, y + 8u, name);
+    GUI_DisplaySmallest(name, x + 2u, (uint8_t)(line * 8u + 9u), false, true);
 }
 
 static void UI_MAIN_DrawK10Bar(unsigned line, const VFO_Info_t *vfo, uint16_t channel,
@@ -1563,7 +1561,13 @@ static void UI_MAIN_DrawK10Bar(unsigned line, const VFO_Info_t *vfo, uint16_t ch
         level = level == OUTPUT_POWER_HIGH ? 2 : level == OUTPUT_POWER_MID ? 1 : 0;
 
     char width[8];
-    K10_BW_Name(width, K10_BW_Resolve(vfo->RX_BANDWIDTH, vfo->CHANNEL_BANDWIDTH != BANDWIDTH_WIDE), false);
+    const uint8_t step = K10_BW_Resolve(vfo->RX_BANDWIDTH, vfo->CHANNEL_BANDWIDTH != BANDWIDTH_WIDE);
+    if (step == K10_BW_STD_WIDE)
+        strcpy(width, "WIDE");
+    else if (step == K10_BW_STD_NARROW)
+        strcpy(width, "NAR");
+    else
+        K10_BW_Name(width, step, false);
     n += sprintf(right + n, "%s %s %s%s", gModulationStr[vfo->Modulation], width,
                  power[level], user ? "*" : "");
 
@@ -1958,7 +1962,7 @@ void UI_DisplayMain(void)
             //if (gSetting_set_gui) {
 #ifdef ENABLE_K10
                 if (k10Dual)
-                    UI_MAIN_DrawK10Badge(String, line);
+                    UI_MAIN_DrawK10Badge(String, 9, line);
                 else
 #endif
                 UI_PrintStringSmallNormalInverse(String, x, 0, line + 1);
@@ -1989,7 +1993,7 @@ void UI_DisplayMain(void)
             //if (gSetting_set_gui) {
 #ifdef ENABLE_K10
                 if (k10Dual)
-                    UI_MAIN_DrawK10Badge(String, line);
+                    UI_MAIN_DrawK10Badge(String, 9, line);
                 else
 #endif
                 UI_PrintStringSmallNormalInverse(String, x, 0, line + 1);
@@ -2723,7 +2727,7 @@ void UI_DisplayMain(void)
                 k10_tm_t tm;
                 K10_Clock_Split(K10_Clock_Local(), &tm);
                 sprintf(String, "%02u:%02u", tm.hour, tm.min);
-                K10_Text(LCD_WIDTH - K10_TextWidth(String) - 1u, 23, String);
+                K10_Text(LCD_WIDTH - K10_TextWidth(String) - 1u, 24, String);
             }
         }
         else

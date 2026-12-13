@@ -1188,10 +1188,6 @@ void UI_DisplayMenu(void)
         case MENU_W_N:
 #ifdef ENABLE_K10
             K10_BW_Name(String, (uint8_t)gSubMenuSelection, true);
-            if (gSubMenuSelection == K10_BW_STD_WIDE)
-                strcat(String, "\nSTD W");
-            else if (gSubMenuSelection == K10_BW_STD_NARROW)
-                strcat(String, "\nSTD N");
             break;
 #else
             MENU_SET_CHOICES(gSubMenu_W_N);
@@ -2040,6 +2036,17 @@ void UI_DisplayMenu(void)
         gSubMenuSelection == SCAN_LIST_MODE_MIX) {
         UI_MENU_DrawScanMixSummary(menu_item_x1, menu_item_x2);
     }
+
+#ifdef ENABLE_K10
+    if (m == MENU_W_N && (gSubMenuSelection == K10_BW_STD_WIDE || gSubMenuSelection == K10_BW_STD_NARROW))
+    {
+        const char   *label = gSubMenuSelection == K10_BW_STD_WIDE ? "STD WIDE" : "STD NAR";
+        const uint8_t width = (uint8_t)(strlen(label) * 4u + 3u);
+        const uint8_t x     = (uint8_t)(menu_item_x1 + (menu_item_x2 - menu_item_x1 + 1u - width) / 2u);
+
+        UI_MENU_DrawFixedCapsule(label, x, width, 6u * 8u + 1u);
+    }
+#endif
 
     if ((m == MENU_RESET    ||
          m == MENU_MEM_CH   ||

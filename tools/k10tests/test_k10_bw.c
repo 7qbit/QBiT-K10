@@ -34,7 +34,7 @@ int main(void)
     K10_BW_Name(s, 0, true);
     assert(!strcmp(s, "W 22k"));
     K10_BW_Name(s, K10_BW_STD_NARROW, false);
-    assert(!strcmp(s, "N8k"));
+    assert(!strcmp(s, "N9k"));
     K10_BW_Name(s, K10_BW_COUNT - 1u, true);
     assert(!strcmp(s, "U 4k"));
 

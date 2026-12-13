@@ -21,7 +21,8 @@
 
 /*
  * RX bandwidth steps of the BK4829: every RF filter width REG_43 offers. The
- * name is twice the RF value of the register table (nominal, not measured).
+ * names are nominal, not measured: W and U are twice the RF value of the
+ * register table, N is one more so the stock 12.5 kHz filter reads N 9k.
  * The two standard steps are the values the stock K10 firmware 8.02.16 writes,
  * and transmit always uses those: 25 kHz raster for W, 12.5 kHz for N and U.
  */

@@ -30,7 +30,7 @@ static const uint16_t kRegister[K10_BW_COUNT] = {
     ULTRA(3u), ULTRA(2u), ULTRA(1u), ULTRA(0u),
 };
 
-static const uint8_t kKhz[K10_BW_COUNT] = { 22, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4 };
+static const uint8_t kKhz[K10_BW_COUNT] = { 22, 20, 18, 16, 14, 12, 12, 11, 10, 9, 7, 6, 5, 4 };
 
 bool K10_BW_IsNarrow(uint8_t step)
 {
