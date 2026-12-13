@@ -19,6 +19,7 @@
 #if !defined(ENABLE_OVERLAY)
     #ifdef ENABLE_K10
 #include "app/k10_color.h"
+#include "ui/k10_sysinfo.h"
 #endif
 #include "py32f0xx.h"
 #endif
@@ -541,7 +542,7 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
                 vol_max += 2;
             #endif
             #ifdef ENABLE_K10
-                vol_max += 1;
+                vol_max = K10_SYSINFO_PAGES - 1;   // tabs of the full screen view
             #endif
             #ifdef ENABLE_FEAT_F4HWN_MEM
                 vol_max += 1;
@@ -2309,6 +2310,10 @@ static void MENU_Key_UP_DOWN(bool bKeyPressed, bool bKeyHeld, int8_t Direction)
             break;
 
         default:
+#ifdef ENABLE_K10
+            if (m == MENU_VOL)          // tabs follow the arrow keys
+                Direction = -Direction;
+#endif
             MENU_ClampSelection(Direction);
             gRequestDisplayScreen = DISPLAY_MENU;
             return;

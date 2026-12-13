@@ -26,6 +26,6 @@ void           K10_COLOR_Begin(uint8_t target);
 bool           K10_COLOR_Active(void);
 void           K10_COLOR_Key(KEY_Code_t key, bool pressed, bool held);
 void           K10_COLOR_Draw(void);
-void           K10_COLOR_Service10ms(void);  // drops the edit if the menu is left
+void           K10_COLOR_Service10ms(void);  // saves if the menu is left
 
 #endif

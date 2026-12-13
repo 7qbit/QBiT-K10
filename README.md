@@ -9,7 +9,7 @@ Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v0.3.0<F7` (PreStable).
+Version `v0.4.0<F7` (PreStable).
 
 ## Hardware
 
@@ -38,7 +38,11 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 - Menu categories as eight icons with the name in the bottom bar. The categories Power,
   Timers and DTMF are gone, their settings remain under All.
 - RGB colours for display, receive and transmit (menu Display: `ColDsp`, `ColRX`, `ColTX`),
-  driven by timer PWM.
+  driven by timer PWM. Defaults: display 100/100/55, transmit 100/60/50, receive green.
+- A/B view: channel number beside the marker, RSSI below it, a dark bar per VFO; memory
+  channels show name and frequency stacked.
+- System information as tabbed pages; animated icon menu.
+- Small font: [Spleen](https://github.com/fcambus/spleen) 5x8.
 - Read-only flash backup and a flasher with image checks (`tools/`).
 
 ## Build
@@ -81,7 +85,8 @@ hold PTT, insert the battery and connect USB.
 |---|---|
 | Stock backup and restore, flashing, start-up, keys | tested |
 | Squelch | tested |
-| Colour settings, icon menu | not yet confirmed |
+| Colour settings, icon menu, new screens | not yet confirmed |
+| Broadcast FM | needs the `BroadcastFM` overlay app, not tested |
 | Knobs, receive audio, power switch | open |
 | Transmit, overlay apps, APRS, Bluetooth, GNSS | not tested |
 

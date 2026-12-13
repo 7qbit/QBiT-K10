@@ -17,6 +17,9 @@
 #include <string.h>
 #include <stdlib.h>  // abs()
 
+#ifdef ENABLE_K10
+#include "ui/k10_gfx.h"
+#endif
 #include "app/app.h"
 #ifdef ENABLE_FEAT_F4HWN_ACTION_PICKER
     #include "app/action.h"
@@ -1492,6 +1495,86 @@ static void UI_PrintActionPickerLabel(uint8_t index, uint8_t line, bool big)
 }
 #endif
 
+#ifdef ENABLE_K10
+// A / B view: each block ends in a dark bar, name left, settings right.
+static void UI_MAIN_DrawK10Badge(const char *text, unsigned line)
+{
+    const unsigned y = line * 8u;
+
+    K10_Fill(9, y, 4u * strlen(text) + 3u, 7, K10_SET);
+    GUI_DisplaySmallest(text, 11, (uint8_t)(y + 1u), false, false);
+}
+
+// Memory channel: house and name above, frequency below
+static void UI_MAIN_DrawK10Memory(unsigned line, uint16_t channel, uint32_t frequency)
+{
+    static const uint8_t house[7] = { 0x08, 0x7C, 0x16, 0x77, 0x16, 0x7C, 0x08 };  // columns
+    const unsigned x = 34;
+    const unsigned y = line * 8u;
+    char name[16];
+
+    for (unsigned i = 0; i < sizeof(house); i++)
+        for (unsigned j = 0; j < 7; j++)
+            if (house[i] & (1u << j))
+                K10_Pixel(x + i, y + j, K10_SET);
+
+    SETTINGS_FetchChannelName(name, channel);
+    if (name[0] == '\0')
+        sprintf(name, "CH-%04u", channel + 1u);
+    name[10] = '\0';
+    K10_TextBold(x + sizeof(house) + K10_TEXT_PITCH, y, name);
+
+    sprintf(name, "%u.%05u", frequency / 100000, frequency % 100000);
+    K10_Text(x, y + 8u, name);
+}
+
+static void UI_MAIN_DrawK10Bar(unsigned line, const VFO_Info_t *vfo, uint16_t channel,
+                               bool tx, bool mainVfo, const char *tag)
+{
+    static const char *const power[3] = { "LOW", "MID", "HIGH" };
+    const FREQ_Config_t *config = tx ? vfo->pTX : vfo->pRX;
+    const unsigned y = line * 8u + 16u;
+    char right[36], left[20];
+    int n = 0;
+
+    // tone or step, squelch, offset, reverse, modulation, bandwidth, power
+    if (vfo->Modulation == MODULATION_FM && config->CodeType == CODE_TYPE_CONTINUOUS_TONE)
+        n += sprintf(right + n, "T%u.%u ", CTCSS_Options[config->Code] / 10, CTCSS_Options[config->Code] % 10);
+    else if (vfo->Modulation == MODULATION_FM && config->CodeType != CODE_TYPE_OFF)
+        n += sprintf(right + n, "D%03o%c ", DCS_GetOption(config->Code),
+                     config->CodeType == CODE_TYPE_REVERSE_DIGITAL ? 'I' : 'N');
+    else if (!IS_MR_CHANNEL(channel))      // the step only matters when tuning
+        n += sprintf(right + n, "%u.%02uK ", vfo->StepFrequency / 100, vfo->StepFrequency % 100);
+    if (mainVfo)
+        n += gMonitor ? sprintf(right + n, "MONI ") : sprintf(right + n, "SQ%u ", gEeprom.SQUELCH_LEVEL);
+    if (vfo->freq_config_RX.Frequency != vfo->freq_config_TX.Frequency)
+        n += sprintf(right + n, "%s", vfo->TX_OFFSET_FREQUENCY_DIRECTION % 3 == 2 ? "- " : "+ ");
+    if (vfo->FrequencyReverse)
+        n += sprintf(right + n, "R ");
+
+    uint8_t level = vfo->OUTPUT_POWER % 8;
+    const bool user = level == OUTPUT_POWER_USER;
+    if (user)
+        level = (gSetting_set_pwr < 3) ? gSetting_set_pwr : 0;
+    else
+        level = level == OUTPUT_POWER_HIGH ? 2 : level == OUTPUT_POWER_MID ? 1 : 0;
+
+    const char *width = vfo->CHANNEL_BANDWIDTH == BANDWIDTH_NARROW ? "NAR" : "WIDE";
+    n += sprintf(right + n, "%s %s %s%s", gModulationStr[vfo->Modulation], width,
+                 power[level], user ? "*" : "");
+
+    // the mode gives way to the settings
+    const int room = (126 - 4 * n) / 4 - 1;
+    snprintf(left, sizeof(left), "%s%s%s", tag, tag[0] ? " " : "", IS_MR_CHANNEL(channel) ? "MEM" : "VFO");
+    if (room >= 0 && room < (int)strlen(left))
+        left[room] = '\0';
+
+    K10_Fill(0, y, 128, 7, K10_SET);
+    GUI_DisplaySmallest(left, 2, (uint8_t)(y + 1u), false, false);
+    GUI_DisplaySmallest(right, (uint8_t)(127 - 4 * n), (uint8_t)(y + 1u), false, false);
+}
+#endif
+
 void UI_DisplayMain(void)
 {
 #ifdef ENABLE_K10
@@ -1611,6 +1694,11 @@ void UI_DisplayMain(void)
             continue;
         }
     }
+#endif
+
+#ifdef ENABLE_K10
+        const bool k10Dual = !isMainOnly();
+        char       k10Tag[12] = "";       // RX / TX label, shown in the bar
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN
@@ -1751,6 +1839,11 @@ void UI_DisplayMain(void)
                 {   // show the TX symbol
                     mode = VFO_MODE_TX;
                     //UI_PrintStringSmallBold("TX", 8, 0, line);
+#ifdef ENABLE_K10
+                    if (k10Dual)
+                        strcpy(k10Tag, "TX");
+                    else
+#endif
                     GUI_DisplaySmallest("TX", 10, line == 0 ? 1 : 33, false, true);
 
                 }
@@ -1795,6 +1888,11 @@ void UI_DisplayMain(void)
                             #endif
                         }
 
+#ifdef ENABLE_K10
+                        if (k10Dual)
+                            snprintf(k10Tag, sizeof(k10Tag), "%s", String);
+                        else
+#endif
                         GUI_DisplaySmallest(String, 10, RxLine == 0 ? 1 : 33, false, true);
                         //UI_PrintStringSmallBold("RX", 8, 0, RxLine);
                     // }
@@ -1815,6 +1913,11 @@ void UI_DisplayMain(void)
 #endif
                 ) {
                     //UI_PrintStringSmallNormal(">>", 8, 0, line);
+#ifdef ENABLE_K10
+                    if (k10Dual)
+                        strcpy(k10Tag, ">>");
+                    else
+#endif
                     GUI_DisplaySmallest(">>", 8, RxLine == 0 ? 1 : 33, false, true);
                 }
 
@@ -1827,7 +1930,16 @@ void UI_DisplayMain(void)
         if((gScanStateDir == SCAN_OFF || vfo_num != gEeprom.RX_VFO) && TX_freq_check(frequency) != 0 && displayVfo->TX_LOCK == true)
         {
             if (!FUNCTION_IsRx() || RxOnVfofrequency != frequency)
+#ifdef ENABLE_K10
+            {
+                if (k10Dual)
+                    strcpy(k10Tag, "LOCK");
+                else
+                    FW_ASSETS_COPY(p_line0 + 24, BITMAP_VFO_Lock);
+            }
+#else
                 FW_ASSETS_COPY(p_line0 + 24, BITMAP_VFO_Lock);
+#endif
         }
 
         if (IS_MR_CHANNEL(displayChannel))
@@ -1840,6 +1952,11 @@ void UI_DisplayMain(void)
                 sprintf(String, "%.4s", INPUTBOX_GetAsciiAlignRight() + 4);  // show the input text
 
             //if (gSetting_set_gui) {
+#ifdef ENABLE_K10
+                if (k10Dual)
+                    UI_MAIN_DrawK10Badge(String, line);
+                else
+#endif
                 UI_PrintStringSmallNormalInverse(String, x, 0, line + 1);
             /*
             }
@@ -1866,6 +1983,11 @@ void UI_DisplayMain(void)
 
             sprintf(String, over1GHz ? "F%u+" : "F%u", f);
             //if (gSetting_set_gui) {
+#ifdef ENABLE_K10
+                if (k10Dual)
+                    UI_MAIN_DrawK10Badge(String, line);
+                else
+#endif
                 UI_PrintStringSmallNormalInverse(String, x, 0, line + 1);
             /*
             }
@@ -1903,6 +2025,17 @@ void UI_DisplayMain(void)
 #endif
 
         // ----------------------------------------
+
+#ifdef ENABLE_K10
+        if (k10Dual)
+        {   // this VFO's signal level
+            if (gK10VfoRssi[vfo_num] > -200)
+                sprintf(String, "%d", gK10VfoRssi[vfo_num]);
+            else
+                strcpy(String, "---");
+            K10_Text(2, line * 8u + 8u, String);
+        }
+#endif
 
         enum VfoState_t state = VfoState[vfo_num];
 
@@ -2015,6 +2148,11 @@ void UI_DisplayMain(void)
                 // TODO:  // find somewhere else to put the symbol
 #endif
 
+#ifdef ENABLE_K10
+                if (k10Dual && gEeprom.CHANNEL_DISPLAY_MODE != MDF_CHANNEL)
+                    UI_MAIN_DrawK10Memory(line, displayChannel, frequency);
+                else
+#endif
                 switch (gEeprom.CHANNEL_DISPLAY_MODE)
                 {
                     case MDF_FREQUENCY: // show the channel frequency
@@ -2138,6 +2276,9 @@ void UI_DisplayMain(void)
 
         // ----------------------------------------
 
+#ifdef ENABLE_K10
+        if (!k10Dual)    // A / B view: the level number and the bar say it
+#endif
         {   // show the TX/RX level
             int8_t Level = -1;
 
@@ -2206,6 +2347,13 @@ void UI_DisplayMain(void)
             vfoInfo = scanDisplayVfo;
 #endif
 
+#ifdef ENABLE_K10
+        if (k10Dual)
+        {
+            UI_MAIN_DrawK10Bar(line, vfoInfo, displayChannel, mode == VFO_MODE_TX, isMainVFO, k10Tag);
+            continue;
+        }
+#endif
         // show the modulation symbol
         const char * s = "";
 #ifdef ENABLE_FEAT_F4HWN
@@ -2563,23 +2711,15 @@ void UI_DisplayMain(void)
 #endif
 
 #ifdef ENABLE_K10
-        /* stock K10, dual watch idle: both channels' signal level, "A-128  B-130" */
-        if (!rx && gEeprom.DUAL_WATCH != DUAL_WATCH_OFF && !isMainOnly() &&
-            gCurrentFunction != FUNCTION_TRANSMIT && gKeypadLocked == 0) {
+        /* A / B view idle: the clock, the left side stays for triple watch */
+        if (!rx && !isMainOnly() && gCurrentFunction != FUNCTION_TRANSMIT && gKeypadLocked == 0) {
             center_line = CENTER_LINE_IN_USE;
-            for (uint8_t v = 0; v < 2; v++) {
-                if (gK10VfoRssi[v] > -200)
-                    sprintf(String, "%c%d", 'A' + v, gK10VfoRssi[v]);
-                else
-                    sprintf(String, "%c---", 'A' + v);
-                UI_PrintStringSmallNormal(String, v ? 48 : 2, 0, 3);
-            }
             /* local time HH:MM, right aligned (K1 APRS r85) */
             if (K10_Clock_Utc()) {          /* RTC (LSE), runs through power-off */
                 k10_tm_t tm;
                 K10_Clock_Split(K10_Clock_Local(), &tm);
                 sprintf(String, "%02u:%02u", tm.hour, tm.min);
-                UI_PrintStringSmallNormal(String, LCD_WIDTH - 5 * FONT_SMALL_PITCH, 0, 3);
+                K10_Text(LCD_WIDTH - K10_TextWidth(String) - 1u, 23, String);
             }
         }
         else

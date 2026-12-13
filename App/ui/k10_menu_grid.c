@@ -13,20 +13,31 @@
  *     limitations under the License.
  */
 
+#include <string.h>
+
 #include "driver/st7565.h"
+#include "external/printf/printf.h"
 #include "ui/helper.h"
+#include "ui/k10_gfx.h"
 #include "ui/k10_menu_grid.h"
 
 #define CELL_W      32u
 #define ICON        16u
 
+// animation, in 10 ms ticks
+#define T_OPEN      12u     // icons wipe in from the top
+#define T_LOCK      12u     // corner brackets close on the selection
+#define T_ANIM      32u     // the name is typed by then
+#define T_BLINK     40u
+#define NONE        0xFFu
+
 // 16 x 16, one row per word, bit 15 = left. Own artwork.
 static const uint16_t kIcons[K10_ICON_COUNT][ICON] = {
-    [K10_ICON_ALL] = {          // list
-        0b0000000000000000, 0b0111001111111110, 0b0111001111111110, 0b0111000000000000,
-        0b0000000000000000, 0b0000000000000000, 0b0111001111111110, 0b0111001111111110,
-        0b0111000000000000, 0b0000000000000000, 0b0000000000000000, 0b0111001111111110,
-        0b0111001111111110, 0b0111000000000000, 0b0000000000000000, 0b0000000000000000 },
+    [K10_ICON_ALL] = {          // temple
+        0b0000000110000000, 0b0000011111100000, 0b0001111111111000, 0b0111111111111110,
+        0b1111111111111111, 0b0000000000000000, 0b0111111111111110, 0b0000000000000000,
+        0b0111101111011110, 0b0011000110001100, 0b0011000110001100, 0b0011000110001100,
+        0b0111101111011110, 0b0111111111111110, 0b0000000000000000, 0b1111111111111111 },
     [K10_ICON_GNSS] = {         // map pin
         0b0000011111100000, 0b0001111111111000, 0b0011111111111100, 0b0011110000111100,
         0b0111100000011110, 0b0111100000011110, 0b0111100000011110, 0b0011110000111100,
@@ -69,35 +80,95 @@ static const char *const kNames[K10_ICON_COUNT] = {
     "Keys", "Display", "Audio", "Radio",
 };
 
-static void pixel_xor(unsigned x, unsigned y)
+static uint8_t sShown = NONE;   // selection of the last frame
+static uint8_t sOpenAge, sAge, sBlink;
+static bool    sCursor;
+
+bool UI_K10_MenuGridService10ms(bool shown)
 {
-    gFrameBuffer[y / 8u][x] ^= (uint8_t)(1u << (y % 8u));
+    bool redraw = false;
+
+    if (!shown) {
+        sShown = NONE;
+        return false;
+    }
+    if (sShown == NONE)
+        return false;
+    if (sOpenAge < T_OPEN) {
+        sOpenAge++;
+        redraw = true;
+    }
+    if (sAge < T_ANIM) {
+        sAge++;
+        redraw = true;
+    }
+    if (++sBlink >= T_BLINK) {
+        sBlink = 0;
+        sCursor = !sCursor;
+        redraw = true;
+    }
+    return redraw;
+}
+
+static void brackets(unsigned x, unsigned y, unsigned w, unsigned h)
+{
+    for (unsigned i = 0; i < 5; i++) {
+        K10_Pixel(x + i, y, K10_SET);         K10_Pixel(x + w - 1u - i, y, K10_SET);
+        K10_Pixel(x + i, y + h - 1u, K10_SET); K10_Pixel(x + w - 1u - i, y + h - 1u, K10_SET);
+        K10_Pixel(x, y + i, K10_SET);         K10_Pixel(x + w - 1u, y + i, K10_SET);
+        K10_Pixel(x, y + h - 1u - i, K10_SET); K10_Pixel(x + w - 1u, y + h - 1u - i, K10_SET);
+    }
 }
 
 void UI_K10_DrawMenuGrid(uint8_t selected)
 {
+    if (sShown != selected) {
+        if (sShown == NONE)
+            sOpenAge = 0;
+        sShown = selected;
+        sAge = sBlink = 0;
+        sCursor = true;
+    }
+
     UI_DisplayClear();
+
+    const unsigned reveal = 46u * sOpenAge / T_OPEN;
 
     for (uint8_t i = 0; i < K10_ICON_COUNT; i++) {
         const unsigned left = (i % 4u) * CELL_W;
         const unsigned top  = 4u + (i / 4u) * 23u;
 
-        for (unsigned y = 0; y < ICON; y++)
+        for (unsigned y = 0; y < ICON && top + y < reveal; y++)
             for (unsigned x = 0; x < ICON; x++)
                 if (kIcons[i][y] & (0x8000u >> x))
-                    pixel_xor(left + 8u + x, top + y);
+                    K10_Pixel(left + 8u + x, top + y, K10_SET);
+    }
+    if (sOpenAge < T_OPEN)      // scan line
+        K10_Fill(0, reveal, 128, 1, K10_SET);
 
-        if (i == selected)      // inverted box with rounded corners
-            for (unsigned y = 0; y < ICON + 6u; y++)
-                for (unsigned x = 0; x < ICON + 8u; x++)
-                    if (!((x == 0 || x == ICON + 7u) && (y == 0 || y == ICON + 5u)))
-                        pixel_xor(left + 4u + x, top - 3u + y);
+    const unsigned left = (selected % 4u) * CELL_W + 4u;
+    const unsigned top  = 1u + (selected / 4u) * 23u;
+
+    if (sAge < T_LOCK) {
+        const unsigned out = 3u - sAge / 4u;
+        brackets(left - out, top - out, ICON + 8u + 2u * out, ICON + 6u + 2u * out);
+    } else {                    // inverted box with rounded corners
+        for (unsigned y = 0; y < ICON + 6u; y++)
+            for (unsigned x = 0; x < ICON + 8u; x++)
+                if (!((x == 0 || x == ICON + 7u) && (y == 0 || y == ICON + 5u)))
+                    K10_Pixel(left + x, top + y, K10_XOR);
     }
 
-    // bottom bar with the name
-    UI_PrintStringSmallNormal(kNames[selected], 0, 127, 6);
-    for (unsigned x = 0; x < 128u; x++)
-        gFrameBuffer[6][x] ^= 0xFF;
+    // separator, then the prompt with the name typed out
+    char line[24];
+    const unsigned len   = strlen(kNames[selected]);
+    const unsigned typed = sAge / 2u < len ? sAge / 2u : len;
+
+    K10_Dots(0, 46, 128, false);
+    sprintf(line, "> %.*s%s", (int)typed, kNames[selected], sCursor ? "_" : "");
+    K10_Text(2, 48, line);       // row 55 holds the descenders
+    sprintf(line, "%u/%u", selected + 1u, (unsigned)K10_ICON_COUNT);
+    K10_Text(126u - K10_TextWidth(line), 48, line);
 
     ST7565_BlitFullScreen();
 }

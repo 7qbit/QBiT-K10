@@ -16,9 +16,10 @@
 #ifndef UI_K10_MENU_GRID_H
 #define UI_K10_MENU_GRID_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
-// Menu categories as a 4 x 2 icon grid with the selected name below
+// Menu categories as a 4 x 2 icon grid with the selected name on a prompt line
 enum {
     K10_ICON_ALL, K10_ICON_GNSS, K10_ICON_CHANNELS, K10_ICON_SCAN,
     K10_ICON_KEYS, K10_ICON_DISPLAY, K10_ICON_AUDIO, K10_ICON_RADIO,
@@ -26,5 +27,6 @@ enum {
 };
 
 void UI_K10_DrawMenuGrid(uint8_t selected);
+bool UI_K10_MenuGridService10ms(bool shown);   // true: redraw for the animation
 
 #endif

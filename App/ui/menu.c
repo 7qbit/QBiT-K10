@@ -21,7 +21,9 @@
 #ifdef ENABLE_K10
 #include "app/k10_color.h"
 #include "driver/k10_rgb.h"
+#include "ui/k10_gfx.h"
 #include "ui/k10_menu_grid.h"
+#include "ui/k10_sysinfo.h"
 #endif
 #include "../app/action.h"
 #include "../app/dtmf.h"
@@ -918,6 +920,11 @@ void UI_DisplayMenu(void)
         K10_COLOR_Draw();
         return;
     }
+    if (gIsInSubMenu && UI_MENU_GetCurrentMenuId() == MENU_VOL)
+    {
+        UI_K10_DrawSysInfo((uint8_t)gSubMenuSelection);
+        return;
+    }
 #endif
 
     if (gMenuLevel == MENU_LEVEL_CAT)
@@ -940,7 +947,11 @@ void UI_DisplayMenu(void)
     UI_DisplayClear();
 
 #ifdef ENABLE_FEAT_F4HWN
+#ifdef ENABLE_K10
+    K10_Dots(48, 0, 56, true);
+#else
     UI_DrawLineBuffer(gFrameBuffer, 48, 0, 48, 55, 1); // Be ware, status zone = 8 lines, the rest = 56 ->total 64
+#endif
     //UI_DrawLineDottedBuffer(gFrameBuffer, 0, 46, 50, 46, 1);
 
     for (uint8_t i = 0; i < 48; i += 2)
@@ -1579,18 +1590,7 @@ void UI_DisplayMenu(void)
 #endif
                 break;
             }
-#ifdef ENABLE_K10
-            if (page == p++) {
-                strcpy(top_right_badge, "ABOUT");
-                UI_PrintStringSmallNormal("by 7qbit", menu_item_x1 - 1, menu_item_x2, 3);
-                UI_PrintStringSmallNormal("on F4HWN", menu_item_x1 - 1, menu_item_x2, 5);
-                UI_PrintStringSmallNormal(VERSION_STRING_2, menu_item_x1 - 1, menu_item_x2, 6);
-
-                already_printed = true;
-                break;
-            }
-#endif
-#ifdef ENABLE_FEAT_F4HWN
+#if defined(ENABLE_FEAT_F4HWN) && !defined(ENABLE_K10)
             if (page == p++) {
                 strcpy(top_right_badge, "BUILD");
                 UI_PrintStringSmallNormal(BuildDate, menu_item_x1 - 1, menu_item_x2, 3);
@@ -1611,12 +1611,8 @@ void UI_DisplayMenu(void)
                     BATTERY_VoltsToPercent(gBatteryVoltageAverage));
                 UI_PrintStringSmallNormal(val, menu_item_x1 - 1, menu_item_x2, 3);
 
-#ifdef ENABLE_K10
-                UI_PrintStringSmallNormal("2600mAh K10", menu_item_x1 - 1, menu_item_x2, 5);
-#else
                 FW_ASSETS_STRCPY(val, gSubMenu_BATTYP, gEeprom.BATTERY_TYPE);
                 UI_PrintStringSmallNormal(val, menu_item_x1 - 1, menu_item_x2, 5);
-#endif
 
                 already_printed = true;
                 break;

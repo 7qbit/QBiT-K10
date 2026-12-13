@@ -27,9 +27,9 @@
 #define RGB_MAGIC   0xC1u
 
 uint8_t gK10Colors[K10_COLOR_COUNT][3] = {
-    [K10_COLOR_DISPLAY] = { 100, 100, 100 },
+    [K10_COLOR_DISPLAY] = { 100, 100,  55 },
     [K10_COLOR_RX]      = {   0, 100,   0 },
-    [K10_COLOR_TX]      = { 100,   0,   0 },
+    [K10_COLOR_TX]      = { 100,  60,  50 },
 };
 
 static const uint8_t *sPreview;

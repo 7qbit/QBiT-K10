@@ -26,10 +26,12 @@
 #include "external/printf/printf.h"
 #include "misc.h"
 #include "ui/helper.h"
+#include "ui/k10_gfx.h"
 #include "ui/ui.h"
 
-#define BAR_X       12u
-#define BAR_WIDTH   90u
+#define BAR_X       5u
+#define BAR_W       118u
+#define BAR_H       14u
 
 static bool    sActive;
 static uint8_t sTarget, sChannel, sSaved[3];
@@ -41,18 +43,13 @@ static void refresh(void)
     gRequestDisplayScreen = DISPLAY_MENU;
 }
 
-static void finish(bool keep)
+// Every way out keeps the colour: EXIT, PTT and the menu timeout alike.
+static void finish(void)
 {
-    if (!keep)
-        memcpy(gK10Colors[sTarget], sSaved, sizeof(sSaved));
-    else if (memcmp(gK10Colors[sTarget], sSaved, sizeof(sSaved)) != 0)
+    if (memcmp(gK10Colors[sTarget], sSaved, sizeof(sSaved)) != 0)
         K10_RGB_Save();
     sActive = false;
-    gIsInSubMenu = false;
     K10_RGB_Preview(NULL);
-    BACKLIGHT_TurnOn();
-    gUpdateDisplay = true;
-    gRequestDisplayScreen = DISPLAY_MENU;
 }
 
 void K10_COLOR_Begin(uint8_t target)
@@ -83,20 +80,22 @@ void K10_COLOR_Key(KEY_Code_t key, bool pressed, bool held)
         refresh();
         break;
     }
-    case KEY_MENU:      // next channel, after blue: save
+    case KEY_MENU:      // next bar
         if (held)
             return;
         gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
-        if (++sChannel < 3)
-            refresh();
-        else
-            finish(true);
+        sChannel = (uint8_t)((sChannel + 1u) % 3u);
+        refresh();
         break;
-    case KEY_EXIT:      // discard
+    case KEY_EXIT:      // save and back
         if (held)
             return;
         gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
-        finish(false);
+        finish();
+        gIsInSubMenu = false;
+        BACKLIGHT_TurnOn();
+        gUpdateDisplay = true;
+        gRequestDisplayScreen = DISPLAY_MENU;
         break;
     default:
         break;
@@ -106,42 +105,36 @@ void K10_COLOR_Key(KEY_Code_t key, bool pressed, bool held)
 void K10_COLOR_Draw(void)
 {
     static const char *const titles[K10_COLOR_COUNT] = { "DISPLAY COLOR", "RX COLOR", "TX COLOR" };
-    char text[4];
+    char text[8];
 
     UI_DisplayClear();
-    UI_PrintStringSmallBold(titles[sTarget], 0, 127, 0);
+    K10_Text(64u - K10_TextWidth(titles[sTarget]) / 2u, 0, titles[sTarget]);
 
     for (uint8_t c = 0; c < 3; c++) {
-        const uint8_t line  = (uint8_t)(2u * c + 1u);
-        const uint8_t value = gK10Colors[sTarget][c];
-        const uint8_t fill  = (uint8_t)(value * BAR_WIDTH / 100u);
+        const unsigned y     = 10u + c * (BAR_H + 2u);
+        const uint8_t  value = gK10Colors[sTarget][c];
 
-        text[0] = "RGB"[c];
-        text[1] = '\0';
-        UI_PrintStringSmallNormal(text, 2, 0, line);
-        if (c == sChannel)
-            for (uint8_t x = 0; x < 10; x++)
-                gFrameBuffer[line][x] ^= 0x7F;
+        K10_Frame(BAR_X, y, BAR_W, BAR_H, c == sChannel ? 2u : 1u);
+        K10_Segments(BAR_X + 5u, y + 3u, BAR_W - 10u, BAR_H - 6u, value);
 
-        // frame, then the filled part
-        gFrameBuffer[line][BAR_X - 1u]         = 0x7F;
-        gFrameBuffer[line][BAR_X + BAR_WIDTH]  = 0x7F;
-        for (uint8_t x = 0; x < BAR_WIDTH; x++)
-            gFrameBuffer[line][BAR_X + x] = x < fill ? 0x7F : 0x41;
-
-        sprintf(text, "%3u", value);
-        UI_PrintStringSmallNormal(text, 106, 0, line);
+        // channel and level in the middle of the bar
+        sprintf(text, "%c %u", "RGB"[c], value);
+        const unsigned w = K10_TextWidth(text);
+        const unsigned x = 64u - w / 2u;
+        // cut whole segments around the label
+        const unsigned s0    = BAR_X + 5u;
+        const unsigned left  = s0 + (x - 3u - s0) / 6u * 6u;
+        const unsigned right = s0 + ((x + w + 2u - s0) / 6u + 1u) * 6u;
+        K10_Fill(left, y + 3u, right - left, BAR_H - 6u, K10_CLEAR);
+        K10_Text(x, y + 3u, text);
     }
-    UI_PrintStringSmallNormal("MENU: next/save", 0, 127, 6);
     ST7565_BlitFullScreen();
 }
 
 void K10_COLOR_Service10ms(void)
 {
     if (sActive && (gScreenToDisplay != DISPLAY_MENU || !gIsInSubMenu)) {
-        memcpy(gK10Colors[sTarget], sSaved, sizeof(sSaved));
-        sActive = false;
-        K10_RGB_Preview(NULL);
+        finish();
         K10_RgbState(0u, true);             // reapply, on/off unchanged
     }
 }

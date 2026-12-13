@@ -20,6 +20,7 @@
 
 #ifdef ENABLE_K10
 #include "app/k10_color.h"
+#include "ui/k10_menu_grid.h"
 #endif
 #include "app/action.h"
 
@@ -2040,6 +2041,8 @@ void APP_TimeSlice10ms(void)
     K10_BLE_Service10ms();
     K10_AUDIO_Service10ms();
     K10_COLOR_Service10ms();
+    if (UI_K10_MenuGridService10ms(gScreenToDisplay == DISPLAY_MENU && gMenuLevel == MENU_LEVEL_CAT))
+        gUpdateDisplay = true;
     K10_APRS_Service10ms();
     if (UART_IsCommandAvailable(UART_PORT_BLE))
         UART_HandleCommand(UART_PORT_BLE);
