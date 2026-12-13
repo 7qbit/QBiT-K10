@@ -79,6 +79,34 @@ python3 tools/k10flash/flash_k10.py build/K10Test/QBiT-K10-test.bin
 If the radio ignores the power switch: remove battery and USB for 30 s, set the switch to on,
 hold PTT, insert the battery and connect USB.
 
+## Radio and apps
+
+The `K10Test` preset (the released and the transmit build) has one built-in radio screen and no
+app loader, so flashing the firmware is the whole installation.
+
+| Key | Broadcast FM | Shortwave (Si4732 variant) |
+|---|---|---|
+| `0` | opens the radio; again: switch to shortwave | switch back to FM |
+| BAND | FM band range | AM, LSB, USB, CW |
+| V/M | VFO / memory | next broadcast or amateur band |
+| A/B | - | bandwidth |
+| `<` `>` | tune | tune by the step |
+| `*` | scan | step size |
+| digits | frequency / channel | frequency in kHz, then MENU or `#` |
+| EXIT | leave the radio | leave the radio |
+
+The full `K10` preset keeps the overlay app loader instead. Its apps live in the external flash:
+
+```sh
+APP_TARGET=k10 ./compile-app.sh siradio
+python3 tools/k10flash/install_apps.py --port <serial port> build/Apps-K10/SWRadio.app
+```
+
+Without a file the tool only lists the installed apps. Apps do not resume after a power cycle
+on the K10, so the flash security registers are never written.
+
+**Live view:** the `K10Test` preset works with [K5Viewer](https://armel.github.io/k5viewer/).
+
 ## Test status (one radio, Si4732 variant)
 
 | Area | State |
@@ -86,7 +114,8 @@ hold PTT, insert the battery and connect USB.
 | Stock backup and restore, flashing, start-up, keys | tested |
 | Squelch | tested |
 | Colour settings, icon menu, new screens | not yet confirmed |
-| Broadcast FM | needs the `BroadcastFM` overlay app, not tested |
+| Broadcast FM (built into the `K10Test` preset) | plays |
+| Shortwave screen, live view, app installer | not tested |
 | Knobs, receive audio, power switch | open |
 | Transmit, overlay apps, APRS, Bluetooth, GNSS | not tested |
 

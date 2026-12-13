@@ -160,7 +160,7 @@ void FUNCTION_Transmit()
 
 #if defined(ENABLE_FMRADIO_EMBEDDED)
     if (gFmRadioMode)
-        BK1080_Init0();
+        FM_Silence();
 #endif
 
     gUpdateStatus = true;

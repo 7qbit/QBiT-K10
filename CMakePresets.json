@@ -146,6 +146,9 @@
             "cacheVariables": {
                 "ENABLE_K10_TX": false,
                 "ENABLE_FEAT_F4HWN_K5VIEWER": true,
+                "ENABLE_FEAT_F4HWN_OVERLAY_APPS": false,
+                "ENABLE_FEAT_F4HWN_OVERLAY_INFO": false,
+                "ENABLE_FEAT_F4HWN_OVERLAY_BEAM": false,
                 "ENABLE_FEAT_F4HWN_MULTIBOOT": false,
                 "ENABLE_FEAT_F4HWN_MULTIBOOT_HOT_CFG": false,
                 "ENABLE_FEAT_F4HWN_MULTIBOOT_OVERLAY": false,

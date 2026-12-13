@@ -162,6 +162,9 @@ enable_feature(ENABLE_FMRADIO
 if(ENABLE_FMRADIO AND NOT ENABLE_FEAT_F4HWN_OVERLAY_APPS)
     target_compile_definitions(App INTERFACE ENABLE_FMRADIO_EMBEDDED)
     target_sources(App INTERFACE ui/fmradio.c)
+    if(ENABLE_K10)
+        target_sources(App INTERFACE app/k10_sw.c)
+    endif()
 endif()
 enable_feature(ENABLE_AIRCOPY
     app/aircopy.c

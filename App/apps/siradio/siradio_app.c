@@ -171,7 +171,7 @@ static void drawRsq(bool blit)
     o = put(b, "RSSI "); o = putu(o, g.rssi); o = put(o, "dBuV SNR "); o = putu(o, g.snr); *o = 0;
     A->print_normal(b, 0, 127, 5);
     const uint8_t w = g.rssi >= 80 ? 127 : (uint8_t)(g.rssi * 127u / 80u);   /* 0..80 dBuV */
-    for (uint8_t x = 0; x < w; x++) A->fb[6][x] = 0x3C;
+    for (uint8_t x = 0; x < w; x++) if ((x & 3u) != 3u) A->fb[6][x] = 0x3C;
     if (blit) { A->blit_page(6); A->blit_page(7); }
 }
 
@@ -179,8 +179,8 @@ static void drawStatus(void)
 {
     A->status_clear();
     A->draw_battery();
-    A->print_tiny("SI4732", 2, 1, true, true);
-    if (g.fArm) A->print_tiny("F", 30, 1, true, true);
+    A->print_tiny("SW RADIO", 2, 1, true, true);
+    if (g.fArm) A->print_tiny("F", 40, 1, true, true);
     A->blit_status();
 }
 
@@ -190,6 +190,18 @@ static void drawFreq(void)
     clearLine(1); clearLine(2);
     A->draw_frequency(g.c.hz[g.c.mode] / 10u, 16, 1);
     A->blit_page(2); A->blit_page(3);
+}
+
+/* line 0: the modes as tabs, the active one inverted */
+static void drawTabs(void)
+{
+    for (uint8_t m = 0; m < M_N; m++) {
+        const uint8_t x = (uint8_t)(m * 32u);
+        A->print_normal(kMode[m], (uint8_t)(x + 5u), 0, 0);
+        if (m == g.c.mode)
+            for (uint8_t i = 1; i < 31; i++) A->fb[0][x + i] ^= 0xFF;
+    }
+    for (uint8_t x = 0; x < 128; x += 3) A->fb[3][x] |= 0x08;   /* dotted rule */
 }
 
 static void draw(void)
@@ -215,6 +227,7 @@ static void draw(void)
     o = put(o, "  ST ");
     stepText(o, kStep[si()][g.c.step[si()]]);
     A->print_normal(b, 0, 127, 4);
+    drawTabs();
     drawRsq(false);
     A->blit_full();
 }

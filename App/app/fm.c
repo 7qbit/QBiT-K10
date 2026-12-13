@@ -20,6 +20,9 @@
 
 #include "app/action.h"
 #include "app/fm.h"
+#ifdef ENABLE_K10
+#include "app/k10_sw.h"
+#endif
 #include "app/generic.h"
 #include "audio.h"
 #include "driver/bk1080.h"
@@ -101,8 +104,20 @@ void FM_SetFrequency(void)
     BK1080_SetFrequency(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
 }
 
+// Stop the receiver, FM or shortwave, without leaving the radio
+void FM_Silence(void)
+{
+#ifdef ENABLE_K10
+    K10_SW_Stop();
+#endif
+    BK1080_Init0();
+}
+
 void FM_TurnOff(void)
 {
+#ifdef ENABLE_K10
+    K10_SW_Save();
+#endif
     gFmRadioMode              = false;
     gFM_ScanState             = FM_SCAN_OFF;
     gFM_RestoreCountdown_10ms = 0;
@@ -110,7 +125,7 @@ void FM_TurnOff(void)
     AUDIO_AudioPathOff();
     gEnableSpeaker = false;
 
-    BK1080_Init0();
+    FM_Silence();
 
     // Enable relevant LNA based on VFO frequency
     BK4819_PickRXFilterPathBasedOnFrequency(gRxVfo->freq_config_RX.Frequency);
@@ -363,6 +378,8 @@ static void Key_FUNC(KEY_Code_t Key, uint8_t state)
 
             case KEY_1:
                 gEeprom.FM_Band++;
+                gEeprom.FM_FrequencyPlaying = FM_WrapFrequency(gEeprom.FM_FrequencyPlaying);
+                FM_SetFrequency();
                 gRequestSaveFM = true;
                 break;
 
@@ -576,6 +593,28 @@ void FM_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 {
     uint8_t state = bKeyPressed + 2 * bKeyHeld;
 
+#ifdef ENABLE_K10
+    extern bool gK10ExtraF;     // the key was A/B, V/M or BAND
+    if (K10_SW_IsSelected()) {
+        K10_SW_ProcessKeys(Key, bKeyPressed, bKeyHeld, gK10ExtraF && Key <= KEY_9);
+        return;
+    }
+    if (gK10ExtraF && Key <= KEY_9) {
+        if (state == BUTTON_EVENT_SHORT && gFM_ScanState == FM_SCAN_OFF) {
+            if (Key == KEY_1 || Key == KEY_3)       // BAND, V/M
+                Key_FUNC(Key, state);
+        }
+        return;
+    }
+    // a second press of the radio key switches to shortwave
+    if (Key == KEY_0 && state == BUTTON_EVENT_SHORT && !gWasFKeyPressed && gInputBoxIndex == 0
+        && !gAskToSave && !gAskToDelete && gFM_ScanState == FM_SCAN_OFF) {
+        gBeepToPlay = K10_SW_Select(true) ? BEEP_1KHZ_60MS_OPTIONAL
+                                          : BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+        return;
+    }
+#endif
+
     switch (Key) {
         case KEY_0...KEY_9:
             Key_DIGITS(Key, state);
@@ -653,9 +692,16 @@ void FM_Start(void)
     gFM_ScanState             = FM_SCAN_OFF;
     gFM_RestoreCountdown_10ms = 0;
 
-    BK1080_Init(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
-    // Disable UHF LNA, enable VHF LNA
-    BK4819_PickRXFilterPathBasedOnFrequency(10320000); // 103.2 MHz < 280 MHz
+#ifdef ENABLE_K10
+    if (K10_SW_IsSelected())
+        K10_SW_Start();
+    else
+#endif
+    {
+        BK1080_Init(gEeprom.FM_FrequencyPlaying, gEeprom.FM_Band/*, gEeprom.FM_Space*/);
+        // Disable UHF LNA, enable VHF LNA
+        BK4819_PickRXFilterPathBasedOnFrequency(10320000); // 103.2 MHz < 280 MHz
+    }
 
     FM_AudioPathOn();
 

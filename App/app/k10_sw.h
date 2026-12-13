@@ -1,0 +1,47 @@
+/* Copyright 2026 7qbit
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *     Unless required by applicable law or agreed to in writing, software
+ *     distributed under the License is distributed on an "AS IS" BASIS,
+ *     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *     See the License for the specific language governing permissions and
+ *     limitations under the License.
+ */
+
+#ifndef APP_K10_SW_H
+#define APP_K10_SW_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "driver/keyboard.h"
+
+// Shortwave receiver (Si4732), the second half of the radio screen next to
+// broadcast FM
+enum { K10_SW_AM, K10_SW_LSB, K10_SW_USB, K10_SW_CW, K10_SW_MODES };
+
+typedef struct {
+    uint32_t hz;
+    uint8_t  mode;
+    uint8_t  rssi, snr;          // dBuV, dB
+    uint16_t stepHz;
+    const char *bandwidth;
+    bool     loading;            // the SSB patch is being sent to the chip
+} K10_SW_State_t;
+
+const K10_SW_State_t *K10_SW_State(void);
+
+bool K10_SW_IsSelected(void);        // the radio screen shows shortwave, not FM
+bool K10_SW_Select(bool shortwave);  // false: no Si4732 on this radio
+void K10_SW_Start(void);             // power the chip and tune
+void K10_SW_Stop(void);              // power it down, keep the selection
+void K10_SW_Save(void);              // write the settings if they changed
+void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey);
+void K10_SW_Update500ms(void);       // signal meter, delayed save
+
+#endif

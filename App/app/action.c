@@ -179,7 +179,7 @@ bool ACTION_IsAvailable(uint8_t action)
      * its shortcut: the switch picks the shortcut ID. */
     uint8_t shortcut;
     switch (action) {
-#ifdef ENABLE_FMRADIO
+#if defined(ENABLE_FMRADIO) && !defined(ENABLE_FMRADIO_EMBEDDED)
         case ACTION_OPT_FM:       shortcut = APP_SHORTCUT_FM;       break;
 #endif
 #ifndef ENABLE_FEAT_F4HWN_FOXHUNT
@@ -601,6 +601,7 @@ void ACTION_Spectrum(void)
 #endif
 
 #ifdef ENABLE_K10
+#ifdef ENABLE_FEAT_F4HWN_OVERLAY_APPS
 /* stock "APRS POS": APRS TX (shortcut aprs) sends one frame and returns */
 void ACTION_Aprs(void)
 {
@@ -640,6 +641,12 @@ void ACTION_AprsLog(void)
     ACTION_LaunchApp(APP_SHORTCUT_APRSLOG);
     K10_APRS_ViewDone();
 }
+#else
+// APRS TX and the log are overlay apps
+void ACTION_Aprs(void)     {}
+void ACTION_AprsLog(void)  {}
+void ACTION_AprsView(void) { K10_APRS_ViewDone(); }
+#endif
 
 void ACTION_Gps(void)
 {
@@ -664,7 +671,7 @@ void ACTION_K10Side3(bool bLongPress)
 
 void ACTION_FM(void)
 {
-#ifdef ENABLE_FEAT_F4HWN_OVERLAY_APPS
+#ifndef ENABLE_FMRADIO_EMBEDDED
     ACTION_LaunchApp(APP_SHORTCUT_FM);
     return;
 #else
@@ -706,7 +713,7 @@ void ACTION_FM(void)
 
         gRequestDisplayScreen = DISPLAY_FM;
     }
-#endif  /* !ENABLE_FEAT_F4HWN_OVERLAY_APPS */
+#endif  /* ENABLE_FMRADIO_EMBEDDED */
 }
 
 #ifdef ENABLE_FMRADIO_EMBEDDED

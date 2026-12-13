@@ -1004,7 +1004,7 @@ bool UART_IsCommandAvailable(uint32_t Port)
 #endif
 }
 
-#if defined(ENABLE_FEAT_F4HWN_MULTIBOOT) || defined(ENABLE_FEAT_F4HWN_OVERLAY_APPS) || defined(ENABLE_K10)
+#if defined(ENABLE_FEAT_F4HWN_MULTIBOOT) || defined(ENABLE_FEAT_F4HWN_OVERLAY_APPS)
 /* Timestamp latched by the device-info handshake (0x0514) for this port. Slot
  * writes/erases require it to match, like the EEPROM write command (CMD_051D). */
 static uint32_t mb_port_timestamp(uint32_t Port)

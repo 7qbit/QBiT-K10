@@ -90,6 +90,8 @@ version, backup and flashing tools, documentation. Files modified or added relat
   App/ui/menu_list.def  App/font.c
   App/ui/main.c  App/ui/k10_menu_grid.c  App/ui/k10_menu_grid.h
   App/ui/k10_gfx.c  App/ui/k10_gfx.h  App/ui/k10_sysinfo.c  App/ui/k10_sysinfo.h
+  App/app/k10_sw.c  App/app/k10_sw.h (receiver logic after App/apps/siradio)
+  App/ui/fmradio.c
   tools/k10backup/  tools/k10flash/
 
 Spleen font

@@ -19,6 +19,9 @@
 
 #ifdef ENABLE_FMRADIO
     void UI_DisplayFM(void);
+#ifdef ENABLE_K10
+void UI_DisplaySWMeter(void);
+#endif
 #endif
 
 #endif

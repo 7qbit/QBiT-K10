@@ -1869,6 +1869,11 @@ uint8_t APP_LaunchOverlay(uint8_t slot)
 
 uint8_t APP_ResumeOverlay(void)
 {
+#ifdef ENABLE_K10
+    // No resume on the K10: the journal sits in a security register that the
+    // flash backup does not cover, so it is never written
+    return 0xFFu;
+#endif
     /* A locked register cannot take the IDLE record any more: its last app
      * would be started again at every power-on. Leave the journal off. */
     if (PY25Q16_SecurityLocked(1))

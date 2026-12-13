@@ -31,6 +31,9 @@
     #include "app/beam.h"
 #endif
 #include "app/app.h"
+#if defined(ENABLE_K10) && defined(ENABLE_FMRADIO_EMBEDDED)
+#include "app/k10_sw.h"
+#endif
 #include "app/chFrScanner.h"
 #include "app/dtmf.h"
 #ifdef ENABLE_FLASHLIGHT
@@ -805,7 +808,7 @@ void APP_StartListening(FUNCTION_Type_t function)
 
 #ifdef ENABLE_FMRADIO_EMBEDDED
     if (gFmRadioMode)
-        BK1080_Init0();
+        FM_Silence();
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN_FULL_WATCH
@@ -1832,7 +1835,7 @@ void CheckKeys(void)
     if (KEYBOARD_K10ExtraKey()) {
         if (gScreenToDisplay == DISPLAY_MAIN)
             gWasFKeyPressed = true;
-        else
+        else if (gScreenToDisplay != DISPLAY_FM)    // the radio screen reads them
             Key = KEY_INVALID;
     }
     {
@@ -2297,6 +2300,10 @@ void APP_TimeSlice500ms(void)
 #endif
 
     // Skipped authentic device check
+
+#if defined(ENABLE_K10) && defined(ENABLE_FMRADIO_EMBEDDED)
+    K10_SW_Update500ms();
+#endif
 
 #ifdef ENABLE_FMRADIO_EMBEDDED
     if (gFmRadioCountdown_500ms > 0)
