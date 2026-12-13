@@ -20,6 +20,7 @@
 #define K10_AUDIO_SAMPLES  320u
 #define K10_AUDIO_PAYLOAD  (4u + 5u + K10_AUDIO_SAMPLES / 2u)   /* 169 */
 
+#ifdef ENABLE_K10_BLE
 uint8_t  K10_AUDIO_Set(bool on);            /* 0 = done, 2 = no phone linked */
 bool     K10_AUDIO_IsOn(void);              /* the phone asked for it */
 bool     K10_AUDIO_Capturing(void);         /* PB1 is being sampled now */
@@ -28,4 +29,14 @@ uint8_t *K10_AUDIO_Scratch(void);          /* 256 B while audio is off, else NUL
 void     K10_AUDIO_Service10ms(void);       /* squelch follow, sending */
 uint16_t K10_AUDIO_ReadBattery(void);       /* battery ADC while sampling */
 void     K10_AUDIO_Status(uint8_t out[8]);  /* on, capturing, seq, dropped u16, sent u16 */
+#else
+static inline uint8_t  K10_AUDIO_Set(bool on) { (void)on; return 2; }
+static inline bool     K10_AUDIO_IsOn(void) { return false; }
+static inline bool     K10_AUDIO_Capturing(void) { return false; }
+static inline void     K10_AUDIO_Pause(void) {}
+static inline uint8_t *K10_AUDIO_Scratch(void) { return 0; }
+static inline void     K10_AUDIO_Service10ms(void) {}
+static inline uint16_t K10_AUDIO_ReadBattery(void) { return 0; }
+static inline void     K10_AUDIO_Status(uint8_t out[8]) { for (int i = 0; i < 8; i++) out[i] = 0; }
+#endif
 #endif

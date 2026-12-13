@@ -184,17 +184,6 @@ void K10_BLE_Send(const void *p, uint32_t n)
 /* The BLE module (PhyPlus) only forwards MCU data framed like stock does
  * (0x801aaf0): AB CD len16 payload crc16 DC BA, CRC-16 poly 0x8408 (reflected,
  * init 0xFFFF, inverted) over the payload. Unframed bytes are dropped. */
-uint16_t K10_BLE_Crc8408(const uint8_t *p, uint16_t n)
-{
-    uint16_t c = 0xFFFF;
-    while (n--) {
-        c ^= *p++;
-        for (uint8_t i = 0; i < 8; i++)
-            c = (c & 1) ? (uint16_t)((c >> 1) ^ 0x8408) : (uint16_t)(c >> 1);
-    }
-    return (uint16_t)~c;
-}
-
 /* Replies are held until the link has been quiet for 30 ms: the module drops
  * MCU bytes that arrive while it is still handling the phone's write (the
  * echo / handshake answers went missing, spontaneous frames got through). */

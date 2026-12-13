@@ -259,6 +259,31 @@ int FM_CheckFrequencyLock(uint16_t Frequency, uint16_t LowerLimit)
 }
 
 #ifdef ENABLE_FMRADIO_EMBEDDED
+// Tune to the typed frequency (0.1 MHz), missing digits count as zero
+static void ApplyTypedFrequency(void)
+{
+    uint32_t Frequency = 0;
+
+    for (unsigned i = 0; i < 4; i++)
+        Frequency = Frequency * 10 + (i < gInputBoxIndex ? gInputBox[i] : 0);
+    gInputBoxIndex = 0;
+    gKeyInputCountdown = 1;
+    gRequestDisplayScreen = DISPLAY_FM;
+
+    if (Frequency < BK1080_GetFreqLoLimit(gEeprom.FM_Band) || BK1080_GetFreqHiLimit(gEeprom.FM_Band) < Frequency) {
+        gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+#ifdef ENABLE_K10
+        K10_SW_SignalInvalid();
+#endif
+        return;
+    }
+
+    gEeprom.FM_SelectedFrequency = (uint16_t)Frequency;
+    gEeprom.FM_FrequencyPlaying = gEeprom.FM_SelectedFrequency;
+    FM_SetFrequency();
+    gRequestSaveFM = true;
+}
+
 static void Key_DIGITS(KEY_Code_t Key, uint8_t state)
 {
     enum { STATE_FREQ_MODE, STATE_MR_MODE, STATE_SAVE };
@@ -297,26 +322,10 @@ static void Key_DIGITS(KEY_Code_t Key, uint8_t state)
                 }
             }
             else if (gInputBoxIndex > 3) {
-                uint32_t Frequency;
-
-                gInputBoxIndex = 0;
-                gKeyInputCountdown = 1;
-
-                Frequency = StrToUL(INPUTBOX_GetAscii());
-
-                if (Frequency < BK1080_GetFreqLoLimit(gEeprom.FM_Band) || BK1080_GetFreqHiLimit(gEeprom.FM_Band) < Frequency) {
-                    gBeepToPlay           = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-                    gRequestDisplayScreen = DISPLAY_FM;
-                    return;
-                }
-
-                gEeprom.FM_SelectedFrequency = (uint16_t)Frequency;
+                ApplyTypedFrequency();
 #ifdef ENABLE_VOICE
                 gAnotherVoiceID = (VOICE_ID_t)Key;
 #endif
-                gEeprom.FM_FrequencyPlaying = gEeprom.FM_SelectedFrequency;
-                FM_SetFrequency();
-                gRequestSaveFM = true;
                 return;
             }
         }
@@ -381,12 +390,14 @@ static void Key_FUNC(KEY_Code_t Key, uint8_t state)
 #endif
                 break;
 
+#ifndef ENABLE_K10                                  // the K10 has one FM range
             case KEY_1:
                 gEeprom.FM_Band++;
                 gEeprom.FM_FrequencyPlaying = FM_WrapFrequency(gEeprom.FM_FrequencyPlaying);
                 FM_SetFrequency();
                 gRequestSaveFM = true;
                 break;
+#endif
 
             // case KEY_2:
             //  gEeprom.FM_Space = (gEeprom.FM_Space + 1) % 3;
@@ -447,6 +458,9 @@ static void Key_EXIT(uint8_t state)
             gAskToDelete = false;
         }
         else {
+#ifdef ENABLE_K10
+            gInputBoxIndex = 1;                 // EXIT drops the whole entry
+#endif
             gInputBox[--gInputBoxIndex] = 10;
             gKeyInputCountdown = key_input_timeout_500ms;
 
@@ -495,6 +509,12 @@ static void Key_MENU(uint8_t state)
 
     if (gFM_ScanState == FM_SCAN_OFF) {
         if (gInputBoxIndex) {
+#ifdef ENABLE_K10
+            if (!gEeprom.FM_IsMrMode && !gAskToSave) {
+                ApplyTypedFrequency();          // confirm a short entry
+                return;
+            }
+#endif
             gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
             return;
         }
@@ -552,6 +572,13 @@ static void Key_UP_DOWN(uint8_t state, int8_t Step)
         Step = -Step;
     }
 
+#ifdef ENABLE_K10
+    // holding the key speeds up: 0.1, 0.5, then 1 MHz per repeat
+    static uint8_t repeats;
+    repeats = state == BUTTON_EVENT_PRESSED ? 0 : repeats + (repeats < 255);
+    Step *= repeats > 25 ? 10 : repeats > 8 ? 5 : 1;
+#endif
+
     if (gAskToSave) {
         gRequestDisplayScreen = DISPLAY_FM;
         gFM_ChannelPosition   = NUMBER_AddWithWraparound(gFM_ChannelPosition, Step, 0, FM_CHANNELS_MAX - 1);
@@ -606,7 +633,7 @@ void FM_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
     }
     if (gK10ExtraF && Key <= KEY_9) {
         if (state == BUTTON_EVENT_SHORT && gFM_ScanState == FM_SCAN_OFF) {
-            if (Key == KEY_1 || Key == KEY_3)       // BAND, V/M
+            if (Key == KEY_3)                       // V/M
                 Key_FUNC(Key, state);
         }
         return;

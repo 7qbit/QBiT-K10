@@ -9,7 +9,7 @@ Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v0.4.0<F7` (PreStable).
+Version `v0.5.0<F7` (PreStable).
 
 ## Hardware
 
@@ -42,6 +42,8 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 - A/B view: channel number beside the marker, RSSI below it, a dark bar per VFO; memory
   channels show name and frequency stacked.
 - System information as tabbed pages; animated icon menu.
+- One radio screen for broadcast FM (64-108 MHz) and shortwave, see below.
+- `K10Test` preset: no Bluetooth and no overlay app loader.
 - Small font: [Spleen](https://github.com/fcambus/spleen) 5x8.
 - Read-only flash backup and a flasher with image checks (`tools/`).
 
@@ -90,15 +92,24 @@ on the side keys (menu `F1Shrt`, `F1Long`, `F2Shrt`, ...).
 | `0` on the main screen | opens the radio as last used | |
 | `F` `0` or hold `0` | switch to shortwave | switch to FM |
 | side keys | `FM RADIO` action | `SW RADIO` action |
-| BAND | FM band range | AM, LSB, USB, CW |
+| BAND | - | AM, LSB, USB, CW |
 | V/M | VFO / memory | next broadcast or amateur band |
 | A/B | - | bandwidth |
-| `<` `>` | tune | tune by the step |
-| `*` | scan | step size |
-| digits, including `0` | frequency / channel | frequency in kHz, then MENU or `#` |
-| EXIT | leave the radio | leave the radio |
+| `<` `>` | tune, faster when held | tune by the step, faster when held |
+| `*` | scan | step size (1 Hz to 9/10 kHz); decimal point while typing |
+| digits, including `0` | frequency / channel | frequency as shown: MHz, kHz, Hz |
+| MENU or `#` | confirm a short entry | confirm a short entry |
+| EXIT | cancel the entry / leave the radio | cancel the entry / leave the radio |
 
-The full `K10` preset keeps the overlay app loader instead. Its apps live in the external flash:
+Typing shortwave frequencies: eight digits are MHz (2), kHz (3) and Hz (3) and need no
+confirmation, for example `14430200`. A leading zero is added by itself where only one MHz digit
+is possible (`7432150`). Shorter entries are filled with zeros: `7` MENU is 7 MHz, `1` `*` `8`
+MENU is 1.8 MHz. Frequencies outside 0.150-30 MHz show `INVALID` and keep the old one. AM tunes
+in whole kHz; the 1 Hz steps of LSB, USB and CW are only as accurate as the chip's crystal.
+
+The full `K10` preset keeps Bluetooth and the overlay app loader instead. Its apps live in the
+external flash:
+
 
 ```sh
 APP_TARGET=k10 ./compile-app.sh siradio
@@ -116,11 +127,11 @@ on the K10, so the flash security registers are never written.
 |---|---|
 | Stock backup and restore, flashing, start-up, keys | tested |
 | Squelch | tested |
-| Colour settings, icon menu, new screens | not yet confirmed |
+| Colour settings, icon menu, A/B screen | in use, not fully confirmed |
 | Broadcast FM (built into the `K10Test` preset) | plays |
-| Shortwave screen, live view, app installer | not tested |
+| Shortwave, typed entry, live view, app installer | not yet confirmed |
 | Knobs, receive audio, power switch | open |
-| Transmit, overlay apps, APRS, Bluetooth, GNSS | not tested |
+| Transmit, GNSS; APRS, apps and Bluetooth of the `K10` preset | not tested |
 
 ## Transmitting
 

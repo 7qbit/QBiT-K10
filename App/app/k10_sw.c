@@ -35,6 +35,9 @@
 #define SW_MAX_HZ      30000000u
 #define CW_PITCH_HZ    700u
 #define SAVE_DELAY     6u            // 3 s after the last change, in 500 ms ticks
+#define INVALID_TICKS  4u            // how long "INVALID" stays
+#define ENTRY_DIGITS   8u            // MM kkk hhh, which is the frequency in Hz
+#define MAX_BOOSTED_HZ 100000u       // fastest scrolling per key repeat
 
 typedef struct {
     uint8_t  magic, selected, mode;
@@ -45,7 +48,7 @@ typedef struct {
 typedef enum { CHIP_OFF, CHIP_AM, CHIP_SSB } chip_t;
 
 static const uint16_t kStepAm[]  = { 1000, 5000, 9000, 10000 };
-static const uint16_t kStepSsb[] = { 10, 50, 100, 500, 1000, 5000 };
+static const uint16_t kStepSsb[] = { 1, 10, 100, 500, 1000, 5000 };
 // filter codes of the chip: AM 0..6, SSB and CW 0..5
 static const char kBwAm[7][4]  = { "6k", "4k", "3k", "2k", "1k", "1.8", "2.5" };
 static const char kBwSsb[6][4] = { "1.2", "2.2", "3k", "4k", ".5k", "1k" };
@@ -58,6 +61,9 @@ static sw_record_t    sCfg;
 static bool           sLoaded;
 static chip_t         sChip;
 static uint8_t        sSaveTicks;
+static uint8_t        sInvalidTicks;
+static uint8_t        sRepeats;       // of a held arrow key
+static uint32_t       sTuned;         // chip frequency and sideband last sent
 static K10_SW_State_t sState;
 
 static bool is_ssb(void) { return sCfg.mode != K10_SW_AM; }
@@ -128,7 +134,12 @@ static void tune(void)
         cmd[1] = sCfg.mode == K10_SW_LSB ? 0x40 : 0x80;
         cmd[5] = khz >= 1800u;
     }
-    SI4732_Io(cmd, is_ssb() ? 6 : 5, NULL, 0, 100);
+    // within the same kHz only the BFO moves, which keeps fine tuning quick
+    const uint32_t word = khz | ((uint32_t)cmd[1] << 16);
+    if (!is_ssb() || word != sTuned) {
+        SI4732_Io(cmd, is_ssb() ? 6 : 5, NULL, 0, 100);
+        sTuned = word;
+    }
 }
 
 // AM and SSB need different firmware in the chip, the SSB modes share one
@@ -146,6 +157,7 @@ static void configure(void)
         if (sChip != CHIP_OFF)
             SI4732_PowerDown();
         sChip = CHIP_OFF;
+        sTuned = 0;
         const bool ok = wanted == CHIP_AM
                         ? SI4732_PowerUp(1, refclk)
                         : SI4732_Io(powerUpSsb, sizeof(powerUpSsb), NULL, 0, 800) && SI4732_LoadSsbPatch();
@@ -181,6 +193,7 @@ void K10_SW_Stop(void)
     if (sChip != CHIP_OFF)
         SI4732_PowerDown();
     sChip = CHIP_OFF;
+    sTuned = 0;
 }
 
 bool K10_SW_Choose(bool shortwave)
@@ -216,7 +229,11 @@ static void retune(uint32_t hz)
 
 static void step(int direction)
 {
-    const uint16_t size = is_ssb() ? kStepSsb[sCfg.stepSsb] : kStepAm[sCfg.stepAm];
+    // holding the key speeds up
+    const uint32_t boost = sRepeats > 40 ? 1000u : sRepeats > 20 ? 100u : sRepeats > 8 ? 10u : 1u;
+    uint32_t size = boost * (is_ssb() ? kStepSsb[sCfg.stepSsb] : kStepAm[sCfg.stepAm]);
+    if (size > MAX_BOOSTED_HZ)
+        size = MAX_BOOSTED_HZ;
     uint32_t hz = sCfg.hz;
 
     // snap to the step grid, wrap at the ends
@@ -224,7 +241,7 @@ static void step(int direction)
         hz = (hz / size + 1u) * size;
     else
         hz = (hz % size) ? (hz / size) * size : hz - size;
-    if (hz < SW_MIN_HZ)
+    if (direction < 0 && (hz < SW_MIN_HZ || hz > sCfg.hz))
         hz = SW_MAX_HZ;
     else if (hz > SW_MAX_HZ)
         hz = SW_MIN_HZ;
@@ -240,20 +257,59 @@ static void next_band(void)
     retune(kBands[i < ARRAY_SIZE(kBands) ? i : 0] * 1000u);
 }
 
-// typed kHz
+void K10_SW_SignalInvalid(void)
+{
+    sInvalidTicks = INVALID_TICKS;
+    gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+    gUpdateDisplay = true;
+}
+
+bool K10_SW_InvalidShown(void)
+{
+    return sInvalidTicks > 0;
+}
+
+// Tune to what was typed, missing digits count as zero
 static void apply_entry(void)
 {
-    uint32_t khz = 0;
+    uint32_t hz = 0;
 
-    for (unsigned i = 0; i < gInputBoxIndex; i++)
-        khz = khz * 10u + gInputBox[i];
+    for (unsigned i = 0; i < ENTRY_DIGITS; i++)
+        hz = hz * 10u + (i < gInputBoxIndex ? gInputBox[i] : 0);
+    if (!is_ssb())
+        hz -= hz % 1000u;               // AM tunes in kHz
     gInputBoxIndex = 0;
     gKeyInputCountdown = 0;
-    if (khz >= SW_MIN_HZ / 1000u && khz <= SW_MAX_HZ / 1000u)
-        retune(khz * 1000u);
-    else
-        gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
     gUpdateDisplay = true;
+    if (hz >= SW_MIN_HZ && hz <= SW_MAX_HZ)
+        retune(hz);
+    else
+        K10_SW_SignalInvalid();
+}
+
+// The decimal point after a single MHz digit
+static void end_of_mhz(void)
+{
+    if (gInputBoxIndex == 1) {
+        gInputBox[1] = gInputBox[0];
+        gInputBox[0] = 0;
+        gInputBoxIndex = 2;
+    }
+}
+
+static void type_digit(KEY_Code_t key)
+{
+    // there is nothing above 30 MHz: 4..9 and "35" start with a single MHz digit
+    if (gInputBoxIndex == 0 && key >= KEY_4)
+        INPUTBOX_Append(KEY_0);
+    else if (gInputBoxIndex == 1 && gInputBox[0] * 10 + key > 30)
+        end_of_mhz();
+    INPUTBOX_Append(key);
+    sInvalidTicks = 0;
+    gKeyInputCountdown = key_input_timeout_500ms;
+    gUpdateDisplay = true;
+    if (gInputBoxIndex == ENTRY_DIGITS)
+        apply_entry();
 }
 
 // A/B = bandwidth, V/M = next band, BAND = mode
@@ -285,9 +341,16 @@ void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey)
     }
     if ((key == KEY_UP || key == KEY_DOWN) && !extraKey) {
         if (pressed) {                  // repeats while held
+            sRepeats = held ? sRepeats + (sRepeats < 255) : 0;
             gInputBoxIndex = 0;
             step(key == KEY_UP ? 1 : -1);
         }
+        return;
+    }
+    // MENU confirms a short entry, also when it is held a bit long
+    if (key == KEY_MENU && gInputBoxIndex && (held || !pressed)) {
+        gRequestDisplayScreen = DISPLAY_FM;
+        apply_entry();
         return;
     }
     if (key == KEY_F && (held || gInputBoxIndex == 0)) {
@@ -311,22 +374,23 @@ void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey)
     if (extraKey) {
         extra_key(key);
     } else if (key <= KEY_9) {
-        if (gInputBoxIndex < 5) {
-            INPUTBOX_Append(key);
-            gKeyInputCountdown = key_input_timeout_500ms;
-            gUpdateDisplay = true;
-        }
-    } else if (key == KEY_MENU || key == KEY_F) {
+        type_digit(key);
+    } else if (key == KEY_F) {
         if (gInputBoxIndex)
             apply_entry();
     } else if (key == KEY_EXIT) {
         if (gInputBoxIndex) {
-            gInputBox[--gInputBoxIndex] = 10;
+            gInputBoxIndex = 0;         // drop the whole entry
             gUpdateDisplay = true;
         } else {
             ACTION_FM();                // leave the radio
         }
     } else if (key == KEY_STAR) {
+        if (gInputBoxIndex) {
+            end_of_mhz();
+            gUpdateDisplay = true;
+            return;
+        }
         if (is_ssb())
             sCfg.stepSsb = (uint8_t)((sCfg.stepSsb + 1u) % ARRAY_SIZE(kStepSsb));
         else
@@ -339,6 +403,8 @@ void K10_SW_Update500ms(void)
 {
     if (sSaveTicks && --sSaveTicks == 0)
         K10_SW_Save();
+    if (sInvalidTicks && --sInvalidTicks == 0)
+        gUpdateDisplay = true;
 
     if (sChip != CHIP_OFF && gScreenToDisplay == DISPLAY_FM) {
         static const uint8_t rsqAm[2] = { 0x43, 0x01 };

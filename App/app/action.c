@@ -155,7 +155,9 @@ void (*const action_opt_table[ACTION_OPT_LEN])(void) = {
 #endif
 #ifdef ENABLE_K10
     [ACTION_OPT_GPS] = &ACTION_Gps,
+#ifdef ENABLE_K10_BLE
     [ACTION_OPT_BLE] = &ACTION_Ble,
+#endif
     [ACTION_OPT_APRS] = &ACTION_Aprs,
     [ACTION_OPT_APRS_LOG] = &ACTION_AprsLog,
 #endif

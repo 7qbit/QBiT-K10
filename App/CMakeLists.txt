@@ -72,8 +72,6 @@ endmacro()
 enable_feature(ENABLE_K10
     app/k10_gps.c
     driver/si4732.c
-    driver/k10_ble.c
-    driver/k10_inject.c
     app/k10_clock.c
     app/k10_color.c
     driver/k10_rgb.c
@@ -81,10 +79,13 @@ enable_feature(ENABLE_K10
     ui/k10_gfx.c
     ui/k10_sysinfo.c
     app/k10_proto.c
-    app/k10_audio.c
     app/k10_aprs.c
     app/k10_aprs_rx.c
 )
+enable_feature(ENABLE_K10_BLE
+    driver/k10_ble.c
+    driver/k10_inject.c
+    app/k10_audio.c)     # receive audio only goes to the phone and the APRS popup
 enable_feature(ENABLE_K10_BLE_DEBUG)   # BLE test lines (R/E/G/Q), throughput test,
                                       # 0x07E8 link diagnostics: off in releases
 enable_feature(ENABLE_K10_TX)   # K10 TX path checked against stock 0x8006a98:

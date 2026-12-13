@@ -37,14 +37,27 @@
 // Both receivers share one layout: tabs (what BAND steps through), the
 // frequency between corner marks, an info line and a graphic below
 
+static void DrawHeader(const char *title, const char *detail)
+{
+    K10_Text(2, 1, title);
+    K10_Text(126u - K10_TextWidth(detail), 1, detail);
+    K10_Fill(0, 0, 128, 9, K10_XOR);
+}
+
 static void DrawTabs(const char *const *names, unsigned active)
 {
     for (unsigned i = 0; i < 4; i++)
-        GUI_DisplaySmallest(names[i], (uint8_t)(i * 32u + 16u - 2u * strlen(names[i])), 2, false, true);
+        K10_Text(i * 32u + 16u - K10_TextWidth(names[i]) / 2u, 1, names[i]);
     K10_Fill(0, 9, 128, 1, K10_SET);
     K10_Fill(active * 32u + 1u, 0, 30, 9, K10_XOR);
     K10_Fill(active * 32u + 1u, 0, 1, 1, K10_CLEAR);       // round the corners
     K10_Fill(active * 32u + 30u, 0, 1, 1, K10_CLEAR);
+}
+
+static void DrawInvalid(void)
+{
+    K10_TextBold(43, 20, "INVALID");
+    K10_Fill(30, 17, 68, 13, K10_XOR);
 }
 
 static void DrawCorners(void)
@@ -75,26 +88,38 @@ static void DrawDial(uint16_t frequency)
 
     for (uint16_t f = (lo + 9u) / 10u * 10u; f <= lo + span; f += 10) {
         const unsigned x = 5u + (f - lo) * 117u / span;
-        const unsigned h = f % 50u ? 2 : 3;
-        K10_Fill(x, 49u - h, 1, h, K10_SET);
+        const unsigned h = f % 50u ? 1 : 3;
+        K10_Fill(x, 46u - h, 1, h, K10_SET);
         if (f % 100u == 0) {
             char label[4];
             sprintf(label, "%u", f / 10u);
-            GUI_DisplaySmallest(label, (uint8_t)(x - 2u * strlen(label) + 1u), 51, false, true);
+            K10_Text(x - K10_TextWidth(label) / 2u, 48, label);
         }
     }
-    K10_Fill(5, 49, 118, 1, K10_SET);
+    K10_Fill(5, 46, 118, 1, K10_SET);
 
     for (unsigned i = 0; i < FM_CHANNELS_MAX; i++) {
         const unsigned offset = gFM_Channels[i] - lo;
         if (offset <= span)
-            K10_Pixel(5u + offset * 117u / span, 43, K10_SET);
+            K10_Pixel(5u + offset * 117u / span, 41, K10_SET);
     }
 
     const unsigned x = 5u + (frequency - lo) * 117u / span;
-    K10_Fill(x, 42, 1, 8, K10_SET);
+    K10_Fill(x, 41, 1, 6, K10_SET);
     K10_Fill(x - 2u, 41, 5, 1, K10_SET);
     K10_Fill(x - 1u, 42, 3, 1, K10_SET);
+}
+
+// "MM.kkk" in big digits, the Hz beside it in the small font
+static void DrawSWDigits(const char digits[8], bool showHz)
+{
+    const char big[] = { digits[0], digits[1], '.', digits[2], digits[3], digits[4], '\0' };
+    const char hz[] = { digits[5], digits[6], digits[7], '\0' };
+
+    UI_DisplayFrequency(big, 10, 2, false);
+    if (showHz)
+        K10_Text(82, 23, hz);
+    K10_Text(105, 23, "MHz");
 }
 
 // Signal level below the frequency; only these two lines are sent while the
@@ -134,22 +159,20 @@ static void DisplaySW(void)
     DrawCorners();
 
     if (sw->loading) {
-        K10_TextBold(34, 19, "LOADING...");
+        K10_TextBold(34, 20, "LOADING...");
+    } else if (K10_SW_InvalidShown()) {
+        DrawInvalid();
     } else if (gInputBoxIndex) {
-        char *p = text + sprintf(text, "> ");
-        for (unsigned i = 0; i < gInputBoxIndex; i++)
-            *p++ = (char)('0' + gInputBox[i]);
-        strcpy(p, "_ kHz");
-        K10_TextBold((128u - K10_TextWidth(text)) / 2u, 19, text);
+        for (unsigned i = 0; i < 8; i++)
+            text[i] = i < gInputBoxIndex ? (char)('0' + gInputBox[i]) : '-';
+        DrawSWDigits(text, true);
     } else {
-        const unsigned khz = sw->hz / 1000u;
-        if (sw->mode == K10_SW_AM)
-            sprintf(text, "%u", khz);
-        else
-            sprintf(text, "%u.%02u", khz, (unsigned)(sw->hz % 1000u / 10u));
-        const unsigned width = 13u * strlen(text) - (sw->mode == K10_SW_AM ? 0u : 10u);
-        UI_DisplayFrequency(text, (uint8_t)((104u - width) / 2u), 2, false);
-        K10_Text(105, 23, "kHz");
+        sprintf(text, "%8u", (unsigned)sw->hz);
+        if (text[2] == ' ')
+            text[2] = '0';                  // below 1 MHz: "0.531"
+        if (text[1] == ' ')
+            text[1] = '0';
+        DrawSWDigits(text, sw->mode != K10_SW_AM);
     }
 
     if (sw->stepHz >= 1000u)
@@ -173,13 +196,12 @@ void UI_DisplayFM(void)
         return;
     }
 
-    static const char *const bands[4] = { "87-108", "76-108", "76-90", "64-76" };
     const uint16_t frequency = gEeprom.FM_FrequencyPlaying;
     char mode[16] = "VFO";
     char text[16] = "";
 
     UI_DisplayClear();
-    DrawTabs(bands, gEeprom.FM_Band);
+    DrawHeader("FM RADIO", "64-108");
     DrawCorners();
 
     if (gAskToSave)
@@ -209,8 +231,10 @@ void UI_DisplayFM(void)
     } else if (gAskToDelete)
         sprintf(text, "CH-%02u", gEeprom.FM_SelectedChannel + 1);
 
-    if (text[0])
-        K10_TextBold((128u - K10_TextWidth(text)) / 2u, 19, text);
+    if (K10_SW_InvalidShown())
+        DrawInvalid();
+    else if (text[0])
+        K10_TextBold((128u - K10_TextWidth(text)) / 2u, 20, text);
     else {
         if (gInputBoxIndex == 0)
             sprintf(text, "%3d.%d", frequency / 10, frequency % 10);

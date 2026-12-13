@@ -44,5 +44,7 @@ void K10_SW_Stop(void);              // power it down, keep the selection
 void K10_SW_Save(void);              // write the settings if they changed
 void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey);
 void K10_SW_Update500ms(void);       // signal meter, delayed save
+void K10_SW_SignalInvalid(void);     // a typed frequency was out of range (FM too)
+bool K10_SW_InvalidShown(void);
 
 #endif
