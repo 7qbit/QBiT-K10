@@ -18,6 +18,9 @@
 #include <string.h>
 
 #include "app/action.h"
+#if defined(ENABLE_K10) && defined(ENABLE_FMRADIO_EMBEDDED)
+#include "app/k10_sw.h"
+#endif
 #include "app/app.h"
 #include "app/chFrScanner.h"
 #include "app/common.h"
@@ -102,7 +105,10 @@ void (*const action_opt_table[ACTION_OPT_LEN])(void) = {
     [ACTION_OPT_VOX] = &ACTION_Vox,
 #endif
 
-#ifdef ENABLE_FMRADIO
+#if defined(ENABLE_K10) && defined(ENABLE_FMRADIO_EMBEDDED)
+    [ACTION_OPT_FM] = &ACTION_FmRadio,
+    [ACTION_OPT_SW] = &ACTION_SwRadio,
+#elif defined(ENABLE_FMRADIO)
     [ACTION_OPT_FM] = &ACTION_FM,
 #endif
 
@@ -168,6 +174,7 @@ static_assert(ACTION_OPT_GPS == 26);
 static_assert(ACTION_OPT_BLE == 27);
 static_assert(ACTION_OPT_APRS == 28);
 static_assert(ACTION_OPT_APRS_LOG == 29);
+static_assert(ACTION_OPT_SW == 30);
 
 bool ACTION_IsAvailable(uint8_t action)
 {
@@ -715,6 +722,27 @@ void ACTION_FM(void)
     }
 #endif  /* ENABLE_FMRADIO_EMBEDDED */
 }
+
+#if defined(ENABLE_K10) && defined(ENABLE_FMRADIO_EMBEDDED)
+// Side key: open that receiver, switch over to it, or leave it if it plays
+static void ACTION_Radio(bool shortwave)
+{
+    bool ok = true;
+
+    if (gFmRadioMode && K10_SW_IsSelected() != shortwave)
+        ok = K10_SW_Select(shortwave);
+    else if (!gFmRadioMode && !K10_SW_Choose(shortwave))
+        ok = false;
+    else
+        ACTION_FM();
+
+    if (!ok)
+        gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+}
+
+void ACTION_FmRadio(void) { ACTION_Radio(false); }
+void ACTION_SwRadio(void) { ACTION_Radio(true); }
+#endif
 
 #ifdef ENABLE_FMRADIO_EMBEDDED
 static void ACTION_Scan_FM(bool bRestart)

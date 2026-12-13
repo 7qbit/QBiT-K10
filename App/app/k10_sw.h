@@ -31,13 +31,14 @@ typedef struct {
     uint8_t  rssi, snr;          // dBuV, dB
     uint16_t stepHz;
     const char *bandwidth;
-    bool     loading;            // the SSB patch is being sent to the chip
+    bool     loading;            // the chip is restarting (SSB needs a patch)
 } K10_SW_State_t;
 
 const K10_SW_State_t *K10_SW_State(void);
 
 bool K10_SW_IsSelected(void);        // the radio screen shows shortwave, not FM
-bool K10_SW_Select(bool shortwave);  // false: no Si4732 on this radio
+bool K10_SW_Choose(bool shortwave);  // remember it; false: no Si4732 on this radio
+bool K10_SW_Select(bool shortwave);  // switch the open radio screen over
 void K10_SW_Start(void);             // power the chip and tune
 void K10_SW_Stop(void);              // power it down, keep the selection
 void K10_SW_Save(void);              // write the settings if they changed

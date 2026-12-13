@@ -373,7 +373,12 @@ static void Key_FUNC(KEY_Code_t Key, uint8_t state)
 
         switch (Key) {
             case KEY_0:
+#ifdef ENABLE_K10
+                if (!K10_SW_Select(true))       // F+0 or long press: shortwave
+                    gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+#else
                 ACTION_FM();
+#endif
                 break;
 
             case KEY_1:
@@ -604,13 +609,6 @@ void FM_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             if (Key == KEY_1 || Key == KEY_3)       // BAND, V/M
                 Key_FUNC(Key, state);
         }
-        return;
-    }
-    // a second press of the radio key switches to shortwave
-    if (Key == KEY_0 && state == BUTTON_EVENT_SHORT && !gWasFKeyPressed && gInputBoxIndex == 0
-        && !gAskToSave && !gAskToDelete && gFM_ScanState == FM_SCAN_OFF) {
-        gBeepToPlay = K10_SW_Select(true) ? BEEP_1KHZ_60MS_OPTIONAL
-                                          : BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
         return;
     }
 #endif

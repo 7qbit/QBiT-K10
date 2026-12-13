@@ -34,34 +34,67 @@
 #endif
 
 #ifdef ENABLE_K10
-static void DrawBar(unsigned y, const char *left, const char *right)
+// Both receivers share one layout: tabs (what BAND steps through), the
+// frequency between corner marks, an info line and a graphic below
+
+static void DrawTabs(const char *const *names, unsigned active)
 {
-    K10_Text(2, y + 1u, left);
-    K10_Text(126u - K10_TextWidth(right), y + 1u, right);
-    K10_Fill(0, y, 128, 9, K10_XOR);
+    for (unsigned i = 0; i < 4; i++)
+        GUI_DisplaySmallest(names[i], (uint8_t)(i * 32u + 16u - 2u * strlen(names[i])), 2, false, true);
+    K10_Fill(0, 9, 128, 1, K10_SET);
+    K10_Fill(active * 32u + 1u, 0, 30, 9, K10_XOR);
+    K10_Fill(active * 32u + 1u, 0, 1, 1, K10_CLEAR);       // round the corners
+    K10_Fill(active * 32u + 30u, 0, 1, 1, K10_CLEAR);
 }
 
-// Tuning dial: 1 MHz ticks, a dot above each stored station, the needle
+static void DrawCorners(void)
+{
+    for (unsigned right = 0; right < 2; right++)
+        for (unsigned bottom = 0; bottom < 2; bottom++) {
+            K10_Fill(right ? 124 : 0, bottom ? 30 : 12, 4, 1, K10_SET);
+            K10_Fill(right ? 127 : 0, bottom ? 27 : 12, 1, 4, K10_SET);
+        }
+}
+
+// left text, then right aligned: detail and the receiver as a badge
+static void DrawInfo(const char *left, const char *detail, const char *badge)
+{
+    const unsigned x = 128u - K10_TextWidth(badge) - 4u;
+
+    K10_Text(2, 33, left);
+    K10_Text(x - 4u - K10_TextWidth(detail), 33, detail);
+    K10_Text(x + 2u, 33, badge);
+    K10_Fill(x, 32, 128u - x, 9, K10_XOR);
+}
+
+// Tuning dial: 1 MHz ticks, labels every 10 MHz, dots for stored stations
 static void DrawDial(uint16_t frequency)
 {
     const uint16_t lo = BK1080_GetFreqLoLimit(gEeprom.FM_Band);
     const uint16_t span = BK1080_GetFreqHiLimit(gEeprom.FM_Band) - lo;
 
     for (uint16_t f = (lo + 9u) / 10u * 10u; f <= lo + span; f += 10) {
-        const unsigned h = f % 50u ? 2 : 4;
-        K10_Fill(3u + (f - lo) * 121u / span, 44u - h, 1, h, K10_SET);
+        const unsigned x = 5u + (f - lo) * 117u / span;
+        const unsigned h = f % 50u ? 2 : 3;
+        K10_Fill(x, 49u - h, 1, h, K10_SET);
+        if (f % 100u == 0) {
+            char label[4];
+            sprintf(label, "%u", f / 10u);
+            GUI_DisplaySmallest(label, (uint8_t)(x - 2u * strlen(label) + 1u), 51, false, true);
+        }
     }
-    K10_Fill(3, 44, 122, 1, K10_SET);
+    K10_Fill(5, 49, 118, 1, K10_SET);
 
     for (unsigned i = 0; i < FM_CHANNELS_MAX; i++) {
         const unsigned offset = gFM_Channels[i] - lo;
         if (offset <= span)
-            K10_Pixel(3u + offset * 121u / span, 37, K10_SET);
+            K10_Pixel(5u + offset * 117u / span, 43, K10_SET);
     }
 
-    const unsigned x = 3u + (frequency - lo) * 121u / span;
-    K10_Fill(x, 36, 1, 10, K10_SET);
-    K10_Fill(x - 1u, 34, 3, 2, K10_SET);
+    const unsigned x = 5u + (frequency - lo) * 117u / span;
+    K10_Fill(x, 42, 1, 8, K10_SET);
+    K10_Fill(x - 2u, 41, 5, 1, K10_SET);
+    K10_Fill(x - 1u, 42, 3, 1, K10_SET);
 }
 
 // Signal level below the frequency; only these two lines are sent while the
@@ -71,14 +104,20 @@ static void DrawMeter(void)
     const K10_SW_State_t *sw = K10_SW_State();
     char text[24];
 
-    memset(gFrameBuffer[5], 0, sizeof(gFrameBuffer[5]) * 2);
-    sprintf(text, "RSSI %u  SNR %u", sw->rssi, sw->snr);
+    for (unsigned x = 0; x < 128; x++)
+        gFrameBuffer[5][x] &= 1;            // the top row belongs to the info badge
+    memset(gFrameBuffer[6], 0, sizeof(gFrameBuffer[6]));
+    sprintf(text, "SIG %u  SNR %u", sw->rssi, sw->snr);
     K10_Text(2, 41, text);
     K10_Segments(0, 49, 128, 6, sw->rssi >= 80 ? 100 : sw->rssi * 100u / 80u);
 }
 
 void UI_DisplaySWMeter(void)
 {
+#ifdef ENABLE_FEAT_F4HWN
+    if (gKeypadLocked > 0)          // the unlock hint covers these lines
+        return;
+#endif
     DrawMeter();
     ST7565_BlitLine(5);
     ST7565_BlitLine(6);
@@ -86,28 +125,22 @@ void UI_DisplaySWMeter(void)
 
 static void DisplaySW(void)
 {
-    static const char modes[K10_SW_MODES][4] = { "AM", "LSB", "USB", "CW" };
+    static const char *const modes[K10_SW_MODES] = { "AM", "LSB", "USB", "CW" };
     const K10_SW_State_t *sw = K10_SW_State();
-    char text[24];
+    char text[24], bandwidth[12];
 
     UI_DisplayClear();
-    sprintf(text, "BW %s", sw->bandwidth);
-    DrawBar(0, "SW RADIO", text);
-
-    for (unsigned m = 0; m < K10_SW_MODES; m++) {
-        K10_Text(m * 32u + 16u - K10_TextWidth(modes[m]) / 2u, 10, modes[m]);
-        if (m == sw->mode)
-            K10_Fill(m * 32u + 1u, 9, 30, 9, K10_XOR);
-    }
+    DrawTabs(modes, sw->mode);
+    DrawCorners();
 
     if (sw->loading) {
-        K10_TextBold(20, 27, "LOADING SSB...");
+        K10_TextBold(34, 19, "LOADING...");
     } else if (gInputBoxIndex) {
         char *p = text + sprintf(text, "> ");
         for (unsigned i = 0; i < gInputBoxIndex; i++)
             *p++ = (char)('0' + gInputBox[i]);
         strcpy(p, "_ kHz");
-        K10_TextBold(20, 27, text);
+        K10_TextBold((128u - K10_TextWidth(text)) / 2u, 19, text);
     } else {
         const unsigned khz = sw->hz / 1000u;
         if (sw->mode == K10_SW_AM)
@@ -116,16 +149,20 @@ static void DisplaySW(void)
             sprintf(text, "%u.%02u", khz, (unsigned)(sw->hz % 1000u / 10u));
         const unsigned width = 13u * strlen(text) - (sw->mode == K10_SW_AM ? 0u : 10u);
         UI_DisplayFrequency(text, (uint8_t)((104u - width) / 2u), 2, false);
-        K10_Text(108, 25, "kHz");
+        K10_Text(105, 23, "kHz");
     }
 
     if (sw->stepHz >= 1000u)
         sprintf(text, "STEP %uk", sw->stepHz / 1000u);
     else
         sprintf(text, "STEP %u", sw->stepHz);
-    K10_Text(2, 33, text);
+    sprintf(bandwidth, "BW %s", sw->bandwidth);
+    DrawInfo(text, bandwidth, "SW");
     DrawMeter();
 
+#ifdef ENABLE_FEAT_F4HWN
+    UI_DisplayUnlockKeyboard(5);
+#endif
     ST7565_BlitFullScreen();
 }
 
@@ -136,13 +173,14 @@ void UI_DisplayFM(void)
         return;
     }
 
-    static const char BandNames[][10] = { "87.5-108", "76-108", "76-90", "64-76" };
+    static const char *const bands[4] = { "87-108", "76-108", "76-90", "64-76" };
     const uint16_t frequency = gEeprom.FM_FrequencyPlaying;
     char mode[16] = "VFO";
     char text[16] = "";
 
     UI_DisplayClear();
-    DrawBar(0, "FM RADIO", BandNames[gEeprom.FM_Band]);
+    DrawTabs(bands, gEeprom.FM_Band);
+    DrawCorners();
 
     if (gAskToSave)
         strcpy(mode, "SAVE?");
@@ -172,7 +210,7 @@ void UI_DisplayFM(void)
         sprintf(text, "CH-%02u", gEeprom.FM_SelectedChannel + 1);
 
     if (text[0])
-        K10_TextBold((128u - K10_TextWidth(text)) / 2u, 20, text);
+        K10_TextBold((128u - K10_TextWidth(text)) / 2u, 19, text);
     else {
         if (gInputBoxIndex == 0)
             sprintf(text, "%3d.%d", frequency / 10, frequency % 10);
@@ -180,12 +218,12 @@ void UI_DisplayFM(void)
             const char *ascii = INPUTBOX_GetAscii();
             sprintf(text, "%.3s.%.1s", ascii, ascii + 3);
         }
-        UI_DisplayFrequency(text, 24, 1, gInputBoxIndex == 0);
-        K10_Text(104, 17, "MHz");
+        UI_DisplayFrequency(text, 24, 2, gInputBoxIndex == 0);
+        K10_Text(105, 23, "MHz");
     }
 
+    DrawInfo(mode, "", "FM");
     DrawDial(frequency);
-    DrawBar(47, mode, "");
 
 #ifdef ENABLE_FEAT_F4HWN
     UI_DisplayUnlockKeyboard(5);

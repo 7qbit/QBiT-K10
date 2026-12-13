@@ -36,6 +36,8 @@ void ACTION_Spectrum(void);
 #endif
 #ifdef ENABLE_K10
 void ACTION_Gps(void);
+void ACTION_FmRadio(void);         /* side keys: open, switch to or leave a receiver */
+void ACTION_SwRadio(void);
 void ACTION_Aprs(void);
 void ACTION_AprsLog(void);
 void ACTION_AprsView(void);       /* main loop: the APRS Log popup of a received frame */

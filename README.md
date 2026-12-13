@@ -82,17 +82,20 @@ hold PTT, insert the battery and connect USB.
 ## Radio and apps
 
 The `K10Test` preset (the released and the transmit build) has one built-in radio screen and no
-app loader, so flashing the firmware is the whole installation.
+app loader, so flashing the firmware is the whole installation. Both radio actions can be put
+on the side keys (menu `F1Shrt`, `F1Long`, `F2Shrt`, ...).
 
 | Key | Broadcast FM | Shortwave (Si4732 variant) |
 |---|---|---|
-| `0` | opens the radio; again: switch to shortwave | switch back to FM |
+| `0` on the main screen | opens the radio as last used | |
+| `F` `0` or hold `0` | switch to shortwave | switch to FM |
+| side keys | `FM RADIO` action | `SW RADIO` action |
 | BAND | FM band range | AM, LSB, USB, CW |
 | V/M | VFO / memory | next broadcast or amateur band |
 | A/B | - | bandwidth |
 | `<` `>` | tune | tune by the step |
 | `*` | scan | step size |
-| digits | frequency / channel | frequency in kHz, then MENU or `#` |
+| digits, including `0` | frequency / channel | frequency in kHz, then MENU or `#` |
 | EXIT | leave the radio | leave the radio |
 
 The full `K10` preset keeps the overlay app loader instead. Its apps live in the external flash:

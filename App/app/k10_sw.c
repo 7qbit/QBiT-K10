@@ -140,24 +140,22 @@ static void configure(void)
         static const uint8_t powerUpSsb[3] = { 0x01, 0x31, 0x05 };
         const uint16_t refclk = K10_PROTO_SiRefclk();
 
+        sState.loading = true;                      // shown while we block
+        if (gScreenToDisplay == DISPLAY_FM)
+            UI_DisplayFM();
         if (sChip != CHIP_OFF)
             SI4732_PowerDown();
         sChip = CHIP_OFF;
-        if (wanted == CHIP_AM) {
-            if (!SI4732_PowerUp(1, refclk))
-                return;
-        } else {
+        const bool ok = wanted == CHIP_AM
+                        ? SI4732_PowerUp(1, refclk)
+                        : SI4732_Io(powerUpSsb, sizeof(powerUpSsb), NULL, 0, 800) && SI4732_LoadSsbPatch();
+        sState.loading = false;
+        gUpdateDisplay = true;
+        if (!ok)
+            return;
+        if (wanted == CHIP_SSB) {
             static const uint8_t gpio[2] = { 0x80, 0x04 }, antenna[2] = { 0x81, 0x04 };
 
-            sState.loading = true;
-            if (gScreenToDisplay == DISPLAY_FM)
-                UI_DisplayFM();
-            const bool ok = SI4732_Io(powerUpSsb, sizeof(powerUpSsb), NULL, 0, 800)
-                            && SI4732_LoadSsbPatch();
-            sState.loading = false;
-            gUpdateDisplay = true;
-            if (!ok)
-                return;
             SI4732_SetProperty(0x4000, 63);          // volume
             SI4732_Io(gpio, sizeof(gpio), NULL, 0, 20);
             SI4732_Io(antenna, sizeof(antenna), NULL, 0, 20);
@@ -185,13 +183,22 @@ void K10_SW_Stop(void)
     sChip = CHIP_OFF;
 }
 
-bool K10_SW_Select(bool shortwave)
+bool K10_SW_Choose(bool shortwave)
 {
     load();
     if (shortwave && !SI4732_Detect())
         return false;
     sCfg.selected = shortwave;
     K10_SW_Save();
+    return true;
+}
+
+bool K10_SW_Select(bool shortwave)
+{
+    if (!K10_SW_Choose(shortwave))
+        return false;
+    gInputBoxIndex = 0;
+    gAskToSave = gAskToDelete = false;
     FM_Silence();
     FM_Start();
     gRequestDisplayScreen = DISPLAY_FM;
@@ -287,6 +294,13 @@ void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey)
         GENERIC_Key_F(pressed, held);   // keypad lock
         return;
     }
+    // F+0 or a long press: broadcast FM; a short press types the digit
+    if (key == KEY_0 && !extraKey && ((pressed && held) || (!pressed && !held && gWasFKeyPressed))) {
+        HideFKeyIcon();
+        gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
+        K10_SW_Select(false);
+        return;
+    }
     if (pressed || held) {
         if (pressed && !held)
             gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
@@ -297,9 +311,7 @@ void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey)
     if (extraKey) {
         extra_key(key);
     } else if (key <= KEY_9) {
-        if (key == KEY_0 && gInputBoxIndex == 0) {
-            K10_SW_Select(false);       // second press of the radio key: FM
-        } else if (gInputBoxIndex < 5) {
+        if (gInputBoxIndex < 5) {
             INPUTBOX_Append(key);
             gKeyInputCountdown = key_input_timeout_500ms;
             gUpdateDisplay = true;

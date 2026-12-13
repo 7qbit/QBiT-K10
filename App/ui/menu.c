@@ -432,7 +432,8 @@ const char gSubMenu_SCRAMBLER[][7] FW_ASSET =
     X(ACTION_OPT_GPS,            "GNSS") \
     X(ACTION_OPT_APRS,           "APRS") \
     X(ACTION_OPT_APRS_LOG,       "APRS LOG") \
-    X(ACTION_OPT_BLE,            "BLE")
+    X(ACTION_OPT_BLE,            "BLE") \
+    X(ACTION_OPT_SW,             "SW RADIO")
 
 #define SIDEFUNCTION_NAME_ENTRY(action, name) [action] = name,
 const char gSubMenu_SIDEFUNCTIONS[ACTION_OPT_LEN][14] FW_ASSET =

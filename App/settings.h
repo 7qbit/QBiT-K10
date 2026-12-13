@@ -141,7 +141,9 @@ enum ACTION_OPT_t {
     ACTION_OPT_APRS           = 28,   /* UV-K10 Pro: APRS TX sends one frame (stock APRS POS) */
     ACTION_OPT_APRS_LOG       = 29,   /* UV-K10 Pro: received / sent APRS frames */
 
-    ACTION_OPT_LEN            = 30
+    ACTION_OPT_SW             = 30,   /* UV-K10 Pro: shortwave radio */
+
+    ACTION_OPT_LEN            = 31
 };
 
 #ifdef ENABLE_VOICE

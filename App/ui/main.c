@@ -1508,7 +1508,7 @@ static void UI_MAIN_DrawK10Badge(const char *text, unsigned line)
 // Memory channel: house and name above, frequency below
 static void UI_MAIN_DrawK10Memory(unsigned line, uint16_t channel, uint32_t frequency)
 {
-    static const uint8_t house[7] = { 0x08, 0x7C, 0x16, 0x77, 0x16, 0x7C, 0x08 };  // columns
+    static const uint8_t house[7] = { 0x08, 0x7C, 0x7E, 0x1F, 0x7E, 0x7C, 0x08 };  // columns
     const unsigned x = 34;
     const unsigned y = line * 8u;
     char name[16];

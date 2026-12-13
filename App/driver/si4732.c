@@ -9,6 +9,7 @@
 #include "py32f0xx.h"
 #include "driver/i2c.h"
 #include "driver/system.h"
+#include "driver/systick.h"
 #include "driver/py25q16.h"
 
 #define SI_W 0x22u
@@ -31,12 +32,13 @@ static bool si_status(uint8_t *status)
 static bool si_wait_cts(uint16_t timeout_ms)
 {
     uint8_t st;
-    for (uint16_t i = 0; i <= timeout_ms; i++) {
+    // most commands finish within microseconds, so poll finely
+    for (uint32_t i = 0; i <= timeout_ms * 20u; i++) {
         if (!si_status(&st))
             return false;
         if (st & 0x80u)
             return true;
-        SYSTEM_DelayMs(1);
+        SYSTICK_DelayUs(50);
     }
     return false;
 }
@@ -154,10 +156,11 @@ bool SI4732_Io(const uint8_t *cmd, uint8_t n, uint8_t *resp, uint8_t rn, uint16_
  * 0xA0000, sent right after POWER_UP 01 31 05 (patch mode, AM). ~2 s. */
 bool SI4732_LoadSsbPatch(void)
 {
-    uint8_t b[8];
+    uint8_t b[64];
     for (uint16_t off = 0; off < 15832u; off += 8u) {
-        PY25Q16_ReadBufferPhysical(0x0A0000u + off, b, sizeof(b));
-        if (!si_wait_cts(20) || !si_cmd(b, sizeof(b)))
+        if (off % sizeof(b) == 0)
+            PY25Q16_ReadBufferPhysical(0x0A0000u + off, b, sizeof(b));
+        if (!si_wait_cts(20) || !si_cmd(b + off % sizeof(b), 8))
             return false;
     }
     return si_wait_cts(50);
