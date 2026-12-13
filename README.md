@@ -18,7 +18,7 @@ Version `v0.7.0<F7` (PreStable). Releases can transmit, see [Transmitting](#tran
 |---|---|
 | MCU | PY32F071, Cortex-M0+, 128 KiB flash, 16 KiB SRAM |
 | Radio | BK4829; BK1080; Si4732 on some variants |
-| External flash | 4 MiB SPI (from board photos); the firmware stays in the lower 2 MiB |
+| External flash | 4 MiB SPI; the firmware stays in the lower 2 MiB, the upper 2 MiB read as empty (one radio) |
 | Bootloader | `0x08000000`, 8 KiB, never written; tested with version 8.02.05 |
 | Application | `0x08002000`, 120 KiB |
 | Calibration | external flash `0x020000`, read only |
@@ -77,6 +77,17 @@ python3 tools/k10backup/k10_backup.py --port /dev/cu.usbmodem...
 
 This covers `0x000000-0x1FEFFF`. Keep the stock firmware file as well.
 
+With this firmware on the radio (from the build after `v0.7.0<F7`), `--full` reads the whole
+chip, `0x000000-0x3FFFFF`. It only reads:
+
+```sh
+python3 tools/k10backup/k10_backup.py --port /dev/cu.usbmodem... --full
+```
+
+On the one radio read so far (2026-12-13, two identical passes) the upper half
+`0x200000-0x3FFFFF` and the sector at `0x1FF000` held only `0xFF`. It is meant for later
+extensions; nothing writes there yet. Do not publish your dump, it is specific to your radio.
+
 ## Flashing
 
 Switch the radio on while holding PTT to enter the bootloader, then write the `.bin` over
@@ -95,6 +106,10 @@ hold PTT, insert the battery and connect USB.
 The `K10Test` preset (the released build) has one built-in radio screen and no
 app loader, so flashing the firmware is the whole installation. Both radio actions can be put
 on the side keys (menu `F1Shrt`, `F1Long`, `F2Shrt`, ...).
+
+**No Multiboot.** F4HWN's Multiboot menu (`MENU` at power-on) is not part of this build. If you
+start it from the Multiboot of another firmware, that menu is gone while it runs; to go back,
+flash the other firmware again through the bootloader (hold `PTT` at power-on).
 
 | Key | Broadcast FM | Shortwave (Si4732 variant) |
 |---|---|---|

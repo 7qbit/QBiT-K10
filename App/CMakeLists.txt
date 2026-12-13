@@ -89,6 +89,7 @@ enable_feature(ENABLE_K10_BLE
     app/k10_audio.c)     # receive audio only goes to the phone and the APRS popup
 enable_feature(ENABLE_K10_BLE_DEBUG)   # BLE test lines (R/E/G/Q), throughput test,
                                       # 0x07E8 link diagnostics: off in releases
+enable_feature(ENABLE_K10_FULL_READ)  # serial read of all 4 MiB, for a full backup
 enable_feature(ENABLE_K10_TX)   # K10 TX path checked against stock 0x8006a98:
                                 # GPIO0 RX off, GPIO3/4 band path, GPIO1 PA on,
                                 # PA6 + GPIO2 audio off; same as K5/K1

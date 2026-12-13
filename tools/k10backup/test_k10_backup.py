@@ -57,7 +57,7 @@ class FakeRadio:
         if command == k.HELLO:
             self.session = body[4:8]
             payload = (b"8.02.16\0".ljust(16, b"\0") +
-                       bytes([self.faults.get("password", 0), 0, 0, 0]) + bytes(32))
+                       bytes([self.faults.get("password", 0), 0, 0, 0]) + bytes(self.faults.get("tail", 32)))
             os.write(self.master, b"noise" + response(k.HELLO_REPLY, payload))
             return
         address, count = struct.unpack_from("<IH", body, 4)
@@ -174,6 +174,42 @@ class BackupTest(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(k.main(["--port", "/dev/null"]), 1)
         link.assert_not_called()
+
+
+class FullReadTest(unittest.TestCase):
+    def test_long_read_renews_the_session(self):
+        sent = []
+
+        class Link:
+            def send(self, body): sent.append(body)
+            def receive(self, command):
+                if command == k.HELLO_REPLY:
+                    return b"x".ljust(36, b"\0")
+                address, count = struct.unpack_from("<IH", sent[-1], 4)
+                return struct.pack("<IHH", address, count, 0) + bytes(count)
+
+        with mock.patch.object(k, "KEEPALIVE_S", 0):
+            self.assertEqual(len(k.read_flash(Link(), 1, 256, "t")), 256)
+        self.assertEqual([struct.unpack_from("<H", b)[0] for b in sent],
+                         [k.HELLO, k.READ, k.HELLO, k.READ])
+
+    def test_hello_layouts(self):
+        for size, ok in ((36, True), (52, True), (40, False)):
+            class Link:
+                def send(self, body): pass
+                def receive(self, command, size=size): return b"x".ljust(size, b"\0")
+            if ok:
+                self.assertEqual(k.hello(Link(), 1)["firmware"], "x")
+            else:
+                with self.assertRaises(k.BackupError):
+                    k.hello(Link(), 1)
+
+    def test_full_limit_only_on_request(self):
+        with self.assertRaises(k.BackupError):
+            k.read_body(1, k.READ_LIMIT, 128)
+        k.read_body(1, k.FULL_LIMIT - 128, 128, k.FULL_LIMIT)
+        with self.assertRaises(k.BackupError):
+            k.read_body(1, k.FULL_LIMIT - 127, 128, k.FULL_LIMIT)
 
 
 if __name__ == "__main__":

@@ -1097,7 +1097,12 @@ static bool K10_StockCommand(uint32_t Port, uint8_t *b)
     case 0x02C3: {  /* read external flash, physical: addr, size <= 128, session */
         const uint32_t addr = rd32(b + 4);
         const uint16_t n    = rd16(b + 8);
-        if (rd32(b + 12) != *k10_ts(Port) || n > 128 || addr >= 0x1FF000u || addr + n > 0x1FF000u)
+#ifdef ENABLE_K10_FULL_READ
+        const uint32_t limit = 0x400000u;   /* whole 4 MiB chip, reading only */
+#else
+        const uint32_t limit = 0x1FF000u;   /* as stock */
+#endif
+        if (rd32(b + 12) != *k10_ts(Port) || n > 128 || addr >= limit || addr + n > limit)
             return true;
         memcpy(r + 4, b + 4, 4);
         r[8] = (uint8_t)n; r[9] = (uint8_t)(n >> 8);

@@ -23,8 +23,11 @@ HELLO, HELLO_REPLY = 0x02BC, 0x02BD
 READ, READ_REPLY = 0x02C3, 0x02C4
 ALLOWED_COMMANDS = frozenset({HELLO, READ})
 
-READ_LIMIT = 0x1FF000  # first address that is NOT readable
+READ_LIMIT = 0x1FF000  # first address that is NOT readable with stock firmware
+FULL_LIMIT = 0x400000  # whole chip; needs a build with -DENABLE_K10_FULL_READ=true
 CHUNK = 128
+# A hello opens a 6 s serial session in this firmware and reads do not extend it.
+KEEPALIVE_S = 2.0
 CALIBRATION_ADDRESS, CALIBRATION_SIZE = 0x020000, 512
 MAX_BODY = 375
 XOR_KEY = bytes.fromhex("166c14e62e910d402135d5401303e980")
@@ -60,9 +63,9 @@ def hello_body(session, utc_seconds):
     return struct.pack("<HHII16x", HELLO, 4, session, utc_seconds)
 
 
-def read_body(session, address, count):
-    if not (1 <= count <= CHUNK and 0 <= address and address + count <= READ_LIMIT):
-        raise BackupError(f"refusing read outside 0..0x{READ_LIMIT:06X}: 0x{address:06X}+{count}")
+def read_body(session, address, count, limit=READ_LIMIT):
+    if not (1 <= count <= CHUNK and 0 <= address and address + count <= limit):
+        raise BackupError(f"refusing read outside 0..0x{limit:06X}: 0x{address:06X}+{count}")
     return struct.pack("<HHIHHI", READ, 12, address, count, 0, session)
 
 
@@ -165,7 +168,9 @@ class Link:
 def hello(link, session):
     link.send(hello_body(session, int(time.time())))
     payload = link.receive(HELLO_REPLY)
-    if len(payload) != 52:
+    # Stock answers with 52 bytes, this firmware with 36; the fields used here
+    # sit at the same offsets (this firmware has no parameter version: 0).
+    if len(payload) not in (36, 52):
         raise BackupError(f"unknown hello reply layout ({len(payload)} bytes)")
     info = {
         "firmware": payload[:16].split(b"\0")[0].decode("ascii", "replace").strip(),
@@ -180,8 +185,8 @@ def hello(link, session):
     return info
 
 
-def read_chunk(link, session, address, count):
-    link.send(read_body(session, address, count))
+def read_chunk(link, session, address, count, limit=READ_LIMIT):
+    link.send(read_body(session, address, count, limit))
     payload = link.receive(READ_REPLY)
     if len(payload) != count + 8 or struct.unpack_from("<IHH", payload) != (address, count, 0):
         raise BackupError(f"reply does not match request at 0x{address:06X}")
@@ -190,8 +195,12 @@ def read_chunk(link, session, address, count):
 
 def read_flash(link, session, end, label):
     data = bytearray()
+    renewed = time.monotonic()
     for address in range(0, end, CHUNK):
-        data += read_chunk(link, session, address, min(CHUNK, end - address))
+        if time.monotonic() - renewed >= KEEPALIVE_S:
+            hello(link, session)
+            renewed = time.monotonic()
+        data += read_chunk(link, session, address, min(CHUNK, end - address), end)
         if address % 0x10000 == 0:
             print(f"  {label}: 0x{address:06X} / 0x{end:06X}", flush=True)
     return bytes(data)
@@ -239,6 +248,11 @@ def run_backup(link, directory, end=READ_LIMIT):
          "".join(f"{digest}  {name}\n" for name, digest in sums.items()).encode())
     report = dict(info, range_start="0x000000", range_end_exclusive=f"0x{end:06X}",
                   passes_identical=not differing, differing_sectors=differing)
+    if end == FULL_LIMIT:
+        # A 2 MiB chip would ignore the top address bit and repeat the lower half.
+        half = FULL_LIMIT // 2
+        report["upper_half_mirrors_lower"] = first[half:] == first[:half]
+        report["upper_half_blank"] = first[half:] == b"\xff" * half
     save(directory / "report.json", (json.dumps(report, indent=2) + "\n").encode())
     if differing:
         raise BackupError(f"the two passes differ in sectors {differing}; "
@@ -251,14 +265,17 @@ def main(argv=None):
     parser.add_argument("--port", required=True, help="e.g. /dev/cu.usbmodem...")
     parser.add_argument("--unit", default="k10pro-01",
                         help="your label for this radio (the USB serial is not unique)")
+    parser.add_argument("--full", action="store_true",
+                        help="all 4 MiB; only works with an ENABLE_K10_FULL_READ build")
     args = parser.parse_args(argv)
+    end = FULL_LIMIT if args.full else READ_LIMIT
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", args.unit):
         parser.error("--unit may only contain letters, digits, '_' and '-'")
     directory = REPO_ROOT / "backups" / args.unit / time.strftime("%Y-%m-%d_%H%M%S")
 
     print(f"""Target   : {args.port}
 Sends    : 0x02BC hello (SETS THE RADIO CLOCK to the current UTC time)
-           0x02C3 read, 0x000000-0x{READ_LIMIT - 1:06X}, twice
+           0x02C3 read, 0x000000-0x{end - 1:06X}, twice
 Never    : write, erase or bootloader commands
 Saves to : {directory}""")
     try:
@@ -272,7 +289,7 @@ Saves to : {directory}""")
     try:
         link = Link(args.port)
         try:
-            digest = run_backup(link, directory)
+            digest = run_backup(link, directory, end)
         finally:
             link.close()
     except (BackupError, OSError) as error:
