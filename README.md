@@ -154,7 +154,8 @@ on the K10, so the flash security registers are never written.
 | VFO and memory mode, `BW` menu, CAPS font | tested |
 | Colour settings, icon menu, A/B screen | in use, not fully confirmed |
 | Broadcast FM (built into the `K10Test` preset) | plays |
-| Shortwave, typed entry, live view, app installer | not yet confirmed |
+| Live view in K5Viewer | tested; the viewer has no buttons for the new K10 keys |
+| Shortwave, typed entry, app installer | not yet confirmed |
 | Knobs, receive audio, power switch | open |
 | Transmit, GNSS; APRS, apps and Bluetooth of the `K10` preset | not tested |
 
