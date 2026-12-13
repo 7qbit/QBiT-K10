@@ -1,6 +1,8 @@
-> [!CAUTION]
-> ## 🚧🛑 Testing in progress: do not install 🛑🚧
-> ⛔ Not recommended for installation by anyone. Wait for a final F4HWN firmware for the K10 Pro or our stable release.
+> [!WARNING]
+> ## 🧪 Experimental firmware: flash at your own risk
+> It runs on a real UV-K10 Pro and is developed further on that radio. Radio amateurs and
+> developers are still testing its functions until the stable release `v1.0.0<F7`.
+> Back up your radio and keep the stock firmware before you flash it.
 
 Version `v0.5.0<F7`, PreStable. Quansheng **UV-K10 Pro only**.
 

@@ -1,9 +1,10 @@
 # QBiT-K10
 
-> [!CAUTION]
-> ## 🚧🛑 Testing in progress: do not install 🛑🚧
-> ⛔ This firmware is not recommended for installation by anyone. 🧪 It is unfinished and barely tested.
-> 👉 Wait for a final F4HWN firmware for the K10 Pro ⏳ or for our stable release `v1.0.0<F7` ✅
+> [!WARNING]
+> ## 🧪 Experimental firmware: flash at your own risk
+> It runs on a real UV-K10 Pro and is developed further on that radio. Radio amateurs and
+> developers are still testing its functions until the stable release `v1.0.0<F7`.
+> Back up your radio and keep the stock firmware before you flash it.
 
 Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
