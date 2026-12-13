@@ -1500,33 +1500,35 @@ static void UI_PrintActionPickerLabel(uint8_t index, uint8_t line, bool big)
 
 #ifdef ENABLE_K10
 // A / B view: each block ends in a dark bar, name left, settings right.
-static void UI_MAIN_DrawK10Badge(const char *text, unsigned x, unsigned line)
+static void UI_MAIN_DrawK10Badge(const char *text, unsigned line)
 {
-    const unsigned y     = line * 8u;
-    const unsigned width = 4u * strlen(text) + 3u;
+    const unsigned y = line * 8u;
 
-    K10_Fill(x, y, width, 7, K10_SET);
-    K10_Fill(x, y, 1, 1, K10_CLEAR);                   // round the corners
-    K10_Fill(x + width - 1u, y, 1, 1, K10_CLEAR);
-    K10_Fill(x, y + 6u, 1, 1, K10_CLEAR);
-    K10_Fill(x + width - 1u, y + 6u, 1, 1, K10_CLEAR);
-    GUI_DisplaySmallest(text, x + 2u, (uint8_t)(y + 1u), false, false);
+    K10_Fill(9, y, 4u * strlen(text) + 3u, 7, K10_SET);
+    GUI_DisplaySmallest(text, 11, (uint8_t)(y + 1u), false, false);
 }
 
-// Memory channel: name in a capsule, frequency below, both in the 3x5 font
+// Memory channel: house and name above, frequency below
 static void UI_MAIN_DrawK10Memory(unsigned line, uint16_t channel, uint32_t frequency)
 {
+    static const uint8_t house[7] = { 0x08, 0x7C, 0x7E, 0x1F, 0x7E, 0x7C, 0x08 };  // columns
     const unsigned x = 34;
+    const unsigned y = line * 8u;
     char name[16];
+
+    for (unsigned i = 0; i < sizeof(house); i++)
+        for (unsigned j = 0; j < 7; j++)
+            if (house[i] & (1u << j))
+                K10_Pixel(x + i, y + j, K10_SET);
 
     SETTINGS_FetchChannelName(name, channel);
     if (name[0] == '\0')
         sprintf(name, "CH-%04u", channel + 1u);
     name[10] = '\0';
-    UI_MAIN_DrawK10Badge(name, x, line);
+    K10_TextBold(x + sizeof(house) + K10_TEXT_PITCH, y, name);
 
     sprintf(name, "%u.%05u", frequency / 100000, frequency % 100000);
-    GUI_DisplaySmallest(name, x + 2u, (uint8_t)(line * 8u + 9u), false, true);
+    K10_Text(x + sizeof(house) + K10_TEXT_PITCH, y + 8u, name);
 }
 
 static void UI_MAIN_DrawK10Bar(unsigned line, const VFO_Info_t *vfo, uint16_t channel,
@@ -1962,7 +1964,7 @@ void UI_DisplayMain(void)
             //if (gSetting_set_gui) {
 #ifdef ENABLE_K10
                 if (k10Dual)
-                    UI_MAIN_DrawK10Badge(String, 9, line);
+                    UI_MAIN_DrawK10Badge(String, line);
                 else
 #endif
                 UI_PrintStringSmallNormalInverse(String, x, 0, line + 1);
@@ -1993,7 +1995,7 @@ void UI_DisplayMain(void)
             //if (gSetting_set_gui) {
 #ifdef ENABLE_K10
                 if (k10Dual)
-                    UI_MAIN_DrawK10Badge(String, 9, line);
+                    UI_MAIN_DrawK10Badge(String, line);
                 else
 #endif
                 UI_PrintStringSmallNormalInverse(String, x, 0, line + 1);

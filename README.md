@@ -10,7 +10,7 @@ Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v0.5.0<F7` (PreStable).
+Version `v0.6.0<F7` (PreStable).
 
 ## Hardware
 
@@ -48,7 +48,14 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 - System information as tabbed pages; animated icon menu.
 - One radio screen for broadcast FM (64-108 MHz) and shortwave, see below.
 - `K10Test` preset: no Bluetooth and no overlay app loader.
-- Small font: [Spleen](https://github.com/fcambus/spleen) 5x8.
+- Text style: F4HWN's CAPS / Terminus.
+- Menu `BW`: 14 receive bandwidth steps in place of `W/N` and `SetNFM`. `W 14k` and `N 9k` are
+  the stock filter settings and show as `WIDE` / `NAR`; transmit always uses these two. The kHz
+  names are nominal, not measured.
+- Menu category Radio: `BW`, `Power`, `Step`; `SysInf` is the last menu item.
+- Side keys, set once on the first start: F1 Monitor / Main only, F2 Scan / Spectrum,
+  F3 FM radio / SW radio (short / long).
+- Time zones show a city name (standard time, no automatic summer time).
 - Read-only flash backup and a flasher with image checks (`tools/`).
 
 ## Build
@@ -93,7 +100,7 @@ on the side keys (menu `F1Shrt`, `F1Long`, `F2Shrt`, ...).
 |---|---|---|
 | `0` on the main screen | opens the radio as last used | |
 | `F` `0` or hold `0` | switch to shortwave | switch to FM |
-| side keys | `FM RADIO` action | `SW RADIO` action |
+| side keys | `FM RADIO` / `SW RADIO` open their receiver; while the radio plays, both switch over | shortwave opens in AM, the first BAND press returns to the last SSB or CW mode |
 | BAND | - | AM, LSB, USB, CW |
 | V/M | VFO / memory | next broadcast or amateur band |
 | A/B | - | bandwidth |

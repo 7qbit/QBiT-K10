@@ -1046,9 +1046,6 @@ const uint8_t gFontSmallBoldPacked[FONT_SMALL_PACKED_SIZE] =
 //#endif
 
 #ifdef ENABLE_K10
-/* K10 small font: Spleen 5x8, Copyright (c) 2018-2026 Frederic Cambus,
- * BSD-2-Clause (see NOTICE). 5 columns of 8 rows per glyph, bit 0 = top,
- * drawn at a 6 px pitch; '!'..'~' and 0x7F = degree. */
 // a..z of gFontSmallSmallCaps: with gFontSmallPacked this is F4HWN's CAPS style
 const uint8_t gFontSmallCapsK10[26][FONT_SMALL_WIDTH] =
 {

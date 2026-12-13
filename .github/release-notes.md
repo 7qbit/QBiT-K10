@@ -4,16 +4,15 @@
 > developers are still testing its functions until the stable release `v1.0.0<F7`.
 > Back up your radio and keep the stock firmware before you flash it.
 
-Version `v0.5.0<F7`, PreStable. Quansheng **UV-K10 Pro only**.
+Version `v0.6.0<F7`, PreStable. Quansheng **UV-K10 Pro only**.
 
-- New: one radio screen for broadcast FM (now one range, 64-108 MHz) and shortwave
-  (AM, LSB, USB, CW). Key `0` opens it, `F`+`0` or a long press switches, both can be put
-  on the side keys. Shortwave frequencies are typed and shown down to the Hz.
-  Not yet fully tested on the radio.
-- Removed from this build: Bluetooth and the overlay app loader.
-- A/B screen, tabbed system information, animated icon menu, RGB colour settings.
-- Squelch uses the factory calibration unchanged; confirmed on one radio.
-- Based on F4HWN v7.0.0 and f0c's K10 Pro port 1.1.0.
+- New menu `BW` with 14 receive bandwidth steps; `W 14k` and `N 9k` are the stock settings.
+- Radio menu with `BW`, `Power` and `Step`.
+- New side key defaults, set once: Monitor / Main only, Scan / Spectrum, FM / SW radio.
+  Tail tone elimination and your channels are kept.
+- FM and SW side keys switch between the two receivers; shortwave opens in AM.
+- CAPS text style as in F4HWN, city names for time zones, `SysInf` last in the menu.
+- Not all of these have been checked on the radio yet.
 
 Back up the radio and keep the stock firmware before flashing, see the README.
 No warranty; Apache-2.0.
