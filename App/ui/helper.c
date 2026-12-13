@@ -102,26 +102,20 @@ void UI_PrintStringBuffer(const char *pString, uint8_t *buffer, const uint8_t *f
 {
     const size_t Length = strlen(pString);
     const unsigned int char_spacing = FONT_SMALL_PITCH;
-#ifdef ENABLE_K10
-#ifdef ENABLE_SMALL_BOLD
-    if (font != gFontSmallBoldPacked)   /* bold keeps the F4HWN bold font (7 px pitch) */
-#endif
-    {                                   /* normal: the stock K10 font, 6 px pitch */
-    for (size_t i = 0; i < Length; i++) {
-        const uint8_t c = (uint8_t)pString[i];
-        if (c > ' ' && c <= 127)
-            memcpy(buffer + i * char_spacing, gFontSmallK10[c - 33], 5);
-    }
-    return;
-    }
-#endif
     for (size_t i = 0; i < Length; i++) {
         const unsigned int index = pString[i] - ' ' - 1;
         if (pString[i] > ' ' && pString[i] < 127) {
-#ifdef ENABLE_K10
-            const uint32_t offset = i * (FONT_SMALL_WIDTH + 1u) + 1;   /* bold: 7 px pitch */
-#else
             const uint32_t offset = i * char_spacing + 1;
+#ifdef ENABLE_K10
+            if (pString[i] >= 'a' && pString[i] <= 'z') {
+                const uint8_t (*caps)[FONT_SMALL_WIDTH] = gFontSmallCapsK10;
+#ifdef ENABLE_SMALL_BOLD
+                if (font == gFontSmallBoldPacked)
+                    caps = gFontSmallBoldCapsK10;
+#endif
+                memcpy(buffer + offset, caps[pString[i] - 'a'], FONT_SMALL_WIDTH);
+                continue;
+            }
 #endif
 #ifdef ENABLE_FEAT_F4HWN_FW_ASSETS
             FW_ASSETS_Read(font + index * FONT_SMALL_WIDTH,
@@ -188,14 +182,9 @@ void UI_PrintString(const char *pString, uint8_t Start, uint8_t End, uint8_t Lin
 void UI_PrintStringSmall(const char *pString, uint8_t Start, uint8_t End, uint8_t Line, const uint8_t *font)
 {
     const size_t Length = strlen(pString);
-    unsigned int char_spacing = FONT_SMALL_PITCH;
-#if defined(ENABLE_K10) && defined(ENABLE_SMALL_BOLD)
-    if (font == gFontSmallBoldPacked)
-        char_spacing = FONT_SMALL_WIDTH + 1u;
-#endif
 
-    if (End > Start) {
-        Start += (((End - Start) - Length * char_spacing) + 1) / 2;
+    if (End > Start && Length * FONT_SMALL_PITCH <= (size_t)(End - Start) + 1u) {
+        Start += (((End - Start) - Length * FONT_SMALL_PITCH) + 1) / 2;
     }
 
     UI_PrintStringBuffer(pString, gFrameBuffer[Line] + Start, font);

@@ -226,9 +226,9 @@ void SETTINGS_InitEEPROM(void)
     #ifdef ENABLE_FEAT_F4HWN_NARROWER
         gEeprom.TAIL_TONE_ELIMINATION = Data[6] & 0x01;
         gSetting_set_nfm = (Data[6] >> 1) & 0x01;
-        #ifdef ENABLE_FEAT_F4HWN_RESUME_STATE
-            gEeprom.VFO_OPEN = ((Data[6] >> 2) & 0x01) != 0 ? true : true;
-        #endif
+    #elif defined(ENABLE_K10)
+        /* bit 0 only: earlier K10 builds kept SetNFM and a VFO flag above it */
+        gEeprom.TAIL_TONE_ELIMINATION = Data[6] & 0x01;
     #else
         gEeprom.TAIL_TONE_ELIMINATION = (Data[6] < 2) ? Data[6] : false;
     #endif
@@ -236,6 +236,7 @@ void SETTINGS_InitEEPROM(void)
     #ifdef ENABLE_FEAT_F4HWN_RESUME_STATE
         gEeprom.CURRENT_STATE =  Data[7]        & 0x07;   // bits 0..2
         gEeprom.CURRENT_LIST  = (Data[7] >> 3)  & 0x1F;   // bits 3..7
+        gEeprom.VFO_OPEN      = true;                     // VFO mode is never locked
     #else
         gEeprom.VFO_OPEN              = (Data[7] < 2) ? Data[7] : true;
     #endif
@@ -308,14 +309,13 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
     gEeprom.KEY_M_LONG_PRESS_ACTION      = ((Data[0] >> 1) < ACTION_OPT_LEN) ? (Data[0] >> 1) : ACTION_OPT_NONE;
     gEeprom.KEY_1_SHORT_PRESS_ACTION     = (Data[1] < ACTION_OPT_LEN) ? Data[1] : ACTION_OPT_MONITOR;
 #if defined(ENABLE_K10)
-    gEeprom.KEY_1_LONG_PRESS_ACTION      = (Data[2] < ACTION_OPT_LEN) ? Data[2] : ACTION_OPT_GPS;   /* manual: side 1 long = GPS */
+    gEeprom.KEY_1_LONG_PRESS_ACTION      = (Data[2] < ACTION_OPT_LEN) ? Data[2] : ACTION_OPT_MAINONLY;
 #else
     gEeprom.KEY_1_LONG_PRESS_ACTION      = (Data[2] < ACTION_OPT_LEN) ? Data[2] : ACTION_OPT_NONE;
 #endif
 #if defined(ENABLE_K10) && defined(ENABLE_FMRADIO)
-    /* manual: side 2 short = FM radio, long = Bluetooth */
-    gEeprom.KEY_2_SHORT_PRESS_ACTION     = (Data[3] < ACTION_OPT_LEN) ? Data[3] : ACTION_OPT_FM;
-    gEeprom.KEY_2_LONG_PRESS_ACTION      = (Data[4] < ACTION_OPT_LEN) ? Data[4] : ACTION_OPT_BLE;
+    gEeprom.KEY_2_SHORT_PRESS_ACTION     = (Data[3] < ACTION_OPT_LEN) ? Data[3] : ACTION_OPT_SCAN;
+    gEeprom.KEY_2_LONG_PRESS_ACTION      = (Data[4] < ACTION_OPT_LEN) ? Data[4] : ACTION_OPT_SPECTRUM;
 #else
     gEeprom.KEY_2_SHORT_PRESS_ACTION     = (Data[3] < ACTION_OPT_LEN) ? Data[3] : ACTION_OPT_SCAN;
     gEeprom.KEY_2_LONG_PRESS_ACTION      = (Data[4] < ACTION_OPT_LEN) ? Data[4] : ACTION_OPT_NONE;
@@ -583,8 +583,8 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
 #endif
 #ifdef ENABLE_K10
         /* K10: Data[0]/Data[1] store Side Key 3 short/long press actions */
-        gEeprom.KEY_3_SHORT_PRESS_ACTION = (Data[0] < ACTION_OPT_LEN) ? Data[0] : ACTION_OPT_APRS;
-        gEeprom.KEY_3_LONG_PRESS_ACTION  = (Data[1] < ACTION_OPT_LEN) ? Data[1] : ACTION_OPT_APRS_LOG;
+        gEeprom.KEY_3_SHORT_PRESS_ACTION = (Data[0] < ACTION_OPT_LEN) ? Data[0] : ACTION_OPT_FM;
+        gEeprom.KEY_3_LONG_PRESS_ACTION  = (Data[1] < ACTION_OPT_LEN) ? Data[1] : ACTION_OPT_SW;
         /* K10: bit 7 of this byte = BLE on (the lock mode only uses low bits) */
 #ifdef ENABLE_K10_BLE
         gSetting_k10_ble = (Data[2] != 0xFF) && (Data[2] & 0x80);
@@ -685,6 +685,31 @@ static void SETTINGS_K10_InitCalibration(void)
     }
 
     PY25Q16_WriteBuffer(K10_CAL_MAGIC_ADDR, K10_CAL_MAGIC, sizeof(K10_CAL_MAGIC), false);
+}
+#endif
+
+#ifdef ENABLE_K10
+void SETTINGS_K10_ApplyKeyDefaults(void)
+{
+    // behind the K10 shortwave record, in the APRS config sector
+    enum { ADDR = 0x0E0F50u, MAGIC = 0x4Bu, DEFAULTS_VERSION = 1u };
+    uint8_t record[2];
+
+    PY25Q16_ReadBuffer(ADDR, record, sizeof(record));
+    if (record[0] == MAGIC && record[1] == DEFAULTS_VERSION)
+        return;
+
+    gEeprom.KEY_1_SHORT_PRESS_ACTION = ACTION_OPT_MONITOR;
+    gEeprom.KEY_1_LONG_PRESS_ACTION  = ACTION_OPT_MAINONLY;
+    gEeprom.KEY_2_SHORT_PRESS_ACTION = ACTION_OPT_SCAN;
+    gEeprom.KEY_2_LONG_PRESS_ACTION  = ACTION_OPT_SPECTRUM;
+    gEeprom.KEY_3_SHORT_PRESS_ACTION = ACTION_OPT_FM;
+    gEeprom.KEY_3_LONG_PRESS_ACTION  = ACTION_OPT_SW;
+    SETTINGS_SaveSettings();
+
+    record[0] = MAGIC;
+    record[1] = DEFAULTS_VERSION;
+    PY25Q16_WriteBuffer(ADDR, record, sizeof(record), false);
 }
 #endif
 
@@ -846,6 +871,9 @@ bool SETTINGS_FetchChannelScanDisplayInfo(const uint16_t channel, ChannelScanDis
         tmp = STEP_12_5kHz;
     info->stepSetting   = (STEP_Setting_t)tmp;
     info->stepFrequency = gStepFrequencyTable[tmp];
+#ifdef ENABLE_K10
+    info->rxBandwidth   = raw.data[7];
+#endif
 
     if (raw.data[4] == 0xFF)
     {
@@ -910,6 +938,9 @@ void SETTINGS_ApplyChannelScanDisplayInfo(VFO_Info_t *vfo, uint16_t channel, con
     vfo->OUTPUT_POWER = info->outputPower;
     vfo->FrequencyReverse = info->frequencyReverse;
     vfo->CHANNEL_BANDWIDTH = info->channelBandwidth;
+#ifdef ENABLE_K10
+    vfo->RX_BANDWIDTH = info->rxBandwidth;
+#endif
     vfo->BUSY_CHANNEL_LOCK = info->busyChannelLock;
     vfo->TX_LOCK = info->txLock;
 #ifdef ENABLE_DTMF_CALLING
@@ -1449,7 +1480,9 @@ void SETTINGS_SaveChannel(uint16_t Channel, uint8_t VFO, const VFO_Info_t *pVFO,
 #endif
         ;
         State[1]._8[6] =  pVFO->STEP_SETTING;
-#ifdef ENABLE_FEAT_F4HWN
+#if defined(ENABLE_K10)
+        State[1]._8[7] =  pVFO->RX_BANDWIDTH;
+#elif defined(ENABLE_FEAT_F4HWN)
         State[1]._8[7] =  0;
 #else
         State[1]._8[7] =  pVFO->SCRAMBLING_TYPE;

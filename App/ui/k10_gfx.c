@@ -17,6 +17,7 @@
 
 #include "driver/st7565.h"
 #include "font.h"
+#include "ui/helper.h"
 #include "ui/k10_gfx.h"
 
 #define SCREEN_W    128u
@@ -65,23 +66,28 @@ unsigned K10_TextWidth(const char *text)
     return n ? n * K10_TEXT_PITCH - 1u : 0;
 }
 
-void K10_Text(unsigned x, unsigned y, const char *text)
+static void text(unsigned x, unsigned y, const char *s, const uint8_t *font)
 {
-    for (; *text; text++, x += K10_TEXT_PITCH) {
-        const uint8_t c = (uint8_t)*text;
-        if (c <= ' ' || c > 127)
-            continue;
-        for (unsigned i = 0; i < 5; i++)
+    for (; *s; s++, x += K10_TEXT_PITCH) {
+        const char one[2] = { *s, '\0' };
+        uint8_t columns[FONT_SMALL_WIDTH + 2u] = { 0 };   // glyph from column 1
+
+        UI_PrintStringBuffer(one, columns, font);
+        for (unsigned i = 0; i < FONT_SMALL_WIDTH; i++)
             for (unsigned j = 0; j < 8; j++)
-                if (gFontSmallK10[c - 33][i] & (1u << j))
+                if (columns[i + 1u] & (1u << j))
                     K10_Pixel(x + i, y + j, K10_SET);
     }
 }
 
-void K10_TextBold(unsigned x, unsigned y, const char *text)
+void K10_Text(unsigned x, unsigned y, const char *s)
 {
-    K10_Text(x, y, text);           // the glyphs are 4 px wide, one column to spare
-    K10_Text(x + 1u, y, text);
+    text(x, y, s, FONT_SMALL_NORMAL);
+}
+
+void K10_TextBold(unsigned x, unsigned y, const char *s)
+{
+    text(x, y, s, FONT_SMALL_BOLD);
 }
 
 // Segmented level bar: blocks of 4 px, the rest of the scale dotted

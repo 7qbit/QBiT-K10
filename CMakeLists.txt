@@ -90,6 +90,9 @@ add_executable(${EXE_NAME})
 add_subdirectory(Drivers)
 add_subdirectory(Middlewares)
 add_subdirectory(Core)
+# machine-local settings, never committed
+include(${CMAKE_CURRENT_SOURCE_DIR}/local.cmake OPTIONAL)
+
 add_subdirectory(App)
 
 target_link_libraries(${EXE_NAME} Core App)

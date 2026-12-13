@@ -72,6 +72,7 @@ endmacro()
 enable_feature(ENABLE_K10
     app/k10_gps.c
     driver/si4732.c
+    app/k10_bw.c
     app/k10_clock.c
     app/k10_color.c
     driver/k10_rgb.c
@@ -385,3 +386,8 @@ enable_feature(ENABLE_UART_RW_BK_REGS)
 # ---- COMPILER/LINKER OPTIONS ----
 
 enable_feature(ENABLE_SWD)
+
+# Own call sign on the SysInf screen, set in the untracked local.cmake
+if(ENABLE_K10 AND K10_CALLSIGN)
+    target_compile_definitions(App INTERFACE K10_CALLSIGN="${K10_CALLSIGN}")
+endif()

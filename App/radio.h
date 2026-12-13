@@ -114,6 +114,9 @@ typedef struct VFO_Info_t
 
     uint8_t        SCRAMBLING_TYPE;
     uint8_t        CHANNEL_BANDWIDTH;
+#ifdef ENABLE_K10
+    uint8_t        RX_BANDWIDTH;   // K10_BW step + 1, 0 = standard (app/k10_bw.h)
+#endif
 
     uint8_t        SCANLIST_PARTICIPATION;
 
@@ -161,6 +164,9 @@ void     RADIO_ValidateAndSetCode(FREQ_Config_t *pFreq_Config, uint8_t tmp);
 void     RADIO_ApplyOffset(VFO_Info_t *pInfo);
 void     RADIO_SelectVfos(void);
 void     RADIO_SetupRegisters(bool switchToForeground);
+#ifdef ENABLE_K10
+void     RADIO_ApplyRxBandwidth(const VFO_Info_t *pVfo);
+#endif
 #ifdef ENABLE_NOAA
     void RADIO_ConfigureNOAA(void);
 #endif

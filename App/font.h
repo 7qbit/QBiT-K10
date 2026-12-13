@@ -58,11 +58,10 @@ void FONT_DrawBigDigit(uint8_t font, uint8_t glyph, uint8_t *top, uint8_t *botto
 extern const uint8_t gFont3x5[96][3];
 
 #define FONT_SMALL_WIDTH       6u
-#ifdef ENABLE_K10
-#define FONT_SMALL_PITCH       6u    /* stock K10 font: 5 px glyph + 1 */
-extern const uint8_t gFontSmallK10[95][5];
-#else
 #define FONT_SMALL_PITCH       (FONT_SMALL_WIDTH + 1u)
+#ifdef ENABLE_K10   /* lowercase of the CAPS style */
+extern const uint8_t gFontSmallCapsK10[26][6];
+extern const uint8_t gFontSmallBoldCapsK10[26][6];
 #endif
 #define FONT_SMALL_GLYPH_COUNT (95u - 1u)
 

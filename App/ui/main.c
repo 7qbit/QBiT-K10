@@ -14,6 +14,9 @@
  *     limitations under the License.
  */
 
+#ifdef ENABLE_K10
+#include "app/k10_bw.h"
+#endif
 #include <string.h>
 #include <stdlib.h>  // abs()
 
@@ -1559,7 +1562,8 @@ static void UI_MAIN_DrawK10Bar(unsigned line, const VFO_Info_t *vfo, uint16_t ch
     else
         level = level == OUTPUT_POWER_HIGH ? 2 : level == OUTPUT_POWER_MID ? 1 : 0;
 
-    const char *width = vfo->CHANNEL_BANDWIDTH == BANDWIDTH_NARROW ? "NAR" : "WIDE";
+    char width[8];
+    K10_BW_Name(width, K10_BW_Resolve(vfo->RX_BANDWIDTH, vfo->CHANNEL_BANDWIDTH != BANDWIDTH_WIDE), false);
     n += sprintf(right + n, "%s %s %s%s", gModulationStr[vfo->Modulation], width,
                  power[level], user ? "*" : "");
 

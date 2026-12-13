@@ -32,5 +32,8 @@ build/apps/
 /backups/
 .env
 
+# Personal build settings (call sign)
+/local.cmake
+
 # Saved firmware builds, kept local
 /archive/

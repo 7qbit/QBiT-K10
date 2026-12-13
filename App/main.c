@@ -153,6 +153,7 @@ void Main(void)
 
     SETTINGS_LoadCalibration();
 #ifdef ENABLE_K10
+    SETTINGS_K10_ApplyKeyDefaults();
     K10_Clock_Init();
     K10_APRS_Init();
 #endif

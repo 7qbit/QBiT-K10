@@ -163,6 +163,26 @@ void K10_Clock_TzText(char *s, uint8_t idx)
     sprintf(s, "UTC%c%d%s", h2 < 0 ? '-' : '+', a / 2, (a & 1) ? ":30" : "");
 }
 
+/* One city per offset, standard time, at most 8 characters for the menu */
+const char *K10_Clock_TzCity(uint8_t idx)
+{
+    static const struct { int8_t halfHours; char name[9]; } kCities[] = {
+        { -22, "Samoa" },    { -20, "Honolulu" }, { -18, "Alaska" },  { -16, "L.A." },
+        { -14, "Denver" },   { -12, "Chicago" },  { -10, "New York" }, { -8, "Halifax" },
+        {  -7, "St.John" },  {  -6, "Brasilia" }, {  -2, "Azoren" },  {   0, "London" },
+        {   2, "Berlin" },   {   4, "Athen" },    {   6, "Moskau" },  {   7, "Teheran" },
+        {   8, "Dubai" },    {   9, "Kabul" },    {  10, "Karachi" }, {  11, "Delhi" },
+        {  12, "Dhaka" },    {  13, "Yangon" },   {  14, "Bangkok" }, {  16, "Peking" },
+        {  18, "Tokio" },    {  19, "Adelaide" }, {  20, "Sydney" },  {  22, "Noumea" },
+        {  24, "Auckland" }, {  26, "Tonga" },
+    };
+
+    for (unsigned i = 0; i < sizeof(kCities) / sizeof(kCities[0]); i++)
+        if (kCities[i].halfHours == (int)idx - 24)
+            return kCities[i].name;
+    return NULL;
+}
+
 /* "MM-DD hh:mm" (local) or "--" */
 void K10_Clock_ShortText(char *s, uint32_t utc)
 {
@@ -210,7 +230,7 @@ void K10_Clock_EditDraw(void)
         for (uint8_t x = 0; x < 7; x++)
             gFrameBuffer[row + 1][x0 + idx * 8 + x] |= 0x80;
     }
-    UI_PrintStringSmallNormal("MENU save  EXIT quit", 0, 127, 6);
+    UI_PrintStringSmallNormal("MENU ok  EXIT quit", 0, 127, 6);
     ST7565_BlitFullScreen();
 }
 

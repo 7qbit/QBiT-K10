@@ -22,6 +22,7 @@ void     K10_Clock_SetUtc(uint32_t t);
 void     K10_Clock_FromHost(uint32_t t);   /* programming handshake timestamp */
 void     K10_Clock_Split(uint32_t t, k10_tm_t *tm);
 void     K10_Clock_TzText(char *s, uint8_t idx);
+const char *K10_Clock_TzCity(uint8_t idx);    /* NULL: no well-known city */
 void     K10_Clock_ShortText(char *s, uint32_t utc);
 
 bool     K10_Clock_EditActive(void);

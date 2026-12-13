@@ -14,6 +14,9 @@
  *     limitations under the License.
  */
 
+#ifdef ENABLE_K10
+#include "app/k10_bw.h"
+#endif
 #include "driver/bk4819-regs.h"
 #include <string.h>
 
@@ -419,6 +422,10 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
         pVfo->STEP_SETTING  = tmp;
         pVfo->StepFrequency = gStepFrequencyTable[tmp];
 
+#ifdef ENABLE_K10
+        pVfo->RX_BANDWIDTH = data[7];
+#endif
+
         tmp = data[7];
 #ifndef ENABLE_FEAT_F4HWN
         if (tmp > (ARRAY_SIZE(gSubMenu_SCRAMBLER) - 1))
@@ -782,6 +789,19 @@ BK4819_FilterBandwidth_t RADIO_GetAMFilterBandwidth(const VFO_Info_t *pVfo)
     return (pVfo->CHANNEL_BANDWIDTH == BANDWIDTH_WIDE) ? BK4819_FILTER_BW_WIDE : BK4819_FILTER_BW_AM;
 }
 
+#ifdef ENABLE_K10
+void RADIO_ApplyRxBandwidth(const VFO_Info_t *pVfo)
+{
+    const uint8_t step = K10_BW_Resolve(pVfo->RX_BANDWIDTH, pVfo->CHANNEL_BANDWIDTH != BANDWIDTH_WIDE);
+
+    // standard narrow AM keeps the stock AM preset
+    if (pVfo->Modulation == MODULATION_AM && step == K10_BW_STD_NARROW)
+        BK4819_SetFilterBandwidth(BK4819_FILTER_BW_AM, true);
+    else
+        BK4819_WriteRegister(BK4819_REG_43, K10_BW_Register(step));
+}
+#endif
+
 void RADIO_SetupRegisters(bool switchToForeground)
 {
     BK4819_FilterBandwidth_t Bandwidth = gRxVfo->CHANNEL_BANDWIDTH;
@@ -799,6 +819,10 @@ void RADIO_SetupRegisters(bool switchToForeground)
 
     BK4819_ToggleGpioOut(BK4819_GPIO6_PIN2_GREEN, false);
 
+#ifdef ENABLE_K10
+    (void)Bandwidth;
+    RADIO_ApplyRxBandwidth(gRxVfo);
+#else
     if (gRxVfo->Modulation == MODULATION_AM)
         BK4819_SetFilterBandwidth(RADIO_GetAMFilterBandwidth(gRxVfo), true);
     else
@@ -815,6 +839,7 @@ void RADIO_SetupRegisters(bool switchToForeground)
                 break;
         }
     }
+#endif
 
     BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, false);
 
@@ -1163,7 +1188,11 @@ void RADIO_SetModulation(ModulationMode_t modulation)
                 BK4819_WriteRegister(0x55, 0x31a9);
             #endif
 
+#ifdef ENABLE_K10
+            RADIO_ApplyRxBandwidth(gRxVfo);
+#else
             BK4819_SetFilterBandwidth(RADIO_GetAMFilterBandwidth(gRxVfo), true);
+#endif
             break;
         }
 

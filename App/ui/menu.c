@@ -14,6 +14,9 @@
  *     limitations under the License.
  */
 
+#ifdef ENABLE_K10
+#include "app/k10_bw.h"
+#endif
 #include <assert.h>
 #include <string.h>
 #include <stdlib.h>
@@ -579,7 +582,11 @@ static const uint8_t CatAudio[]   = {
     MENU_SET_AUD, MENU_SET_RXG,
 #endif
 };
+#ifdef ENABLE_K10
+static const uint8_t CatRadio[]   = { MENU_SQL, MENU_W_N, MENU_TXP, MENU_STEP, MENU_ROGER, MENU_VOX, MENU_TDR };
+#else
 static const uint8_t CatRadio[]   = { MENU_SQL, MENU_STE, MENU_RP_STE, MENU_ROGER, MENU_VOX, MENU_TDR };
+#endif
 static const uint8_t CatDtmf[]    = { MENU_UPCODE, MENU_DWCODE, MENU_D_ST, MENU_D_PRE, MENU_D_LIVE_DEC };
 #ifdef ENABLE_K10
 static const uint8_t CatK10[]     = { MENU_K10_GPS, MENU_K10_APOS,
@@ -1179,8 +1186,17 @@ void UI_DisplayMenu(void)
             break;
 
         case MENU_W_N:
+#ifdef ENABLE_K10
+            K10_BW_Name(String, (uint8_t)gSubMenuSelection, true);
+            if (gSubMenuSelection == K10_BW_STD_WIDE)
+                strcat(String, "\nSTD W");
+            else if (gSubMenuSelection == K10_BW_STD_NARROW)
+                strcat(String, "\nSTD N");
+            break;
+#else
             MENU_SET_CHOICES(gSubMenu_W_N);
             goto copy_menu_choice;
+#endif
 
 #ifndef ENABLE_FEAT_F4HWN
         case MENU_SCR:
@@ -1770,6 +1786,11 @@ void UI_DisplayMenu(void)
             break;
         case MENU_K10_TZ:
             K10_Clock_TzText(String, (uint8_t)gSubMenuSelection);
+            {
+                const char *city = K10_Clock_TzCity((uint8_t)gSubMenuSelection);
+                if (city != NULL)
+                    sprintf(String + strlen(String), "\n%s", city);
+            }
             break;
 #endif
 

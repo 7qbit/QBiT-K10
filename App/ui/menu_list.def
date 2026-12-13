@@ -30,7 +30,11 @@
     MENU_ITEM("TxCTCS",      MENU_T_CTCS        ) // was "T_CTCS"
     MENU_ITEM("TxODir",      MENU_SFT_D         ) // was "SFT_D"
     MENU_ITEM("TxOffs",      MENU_OFFSET        ) // was "OFFSET"
+#ifdef ENABLE_K10
+    MENU_ITEM("BW",          MENU_W_N           ) // RX bandwidth steps, app/k10_bw.h
+#else
     MENU_ITEM("W/N",         MENU_W_N           )
+#endif
 #ifndef ENABLE_FEAT_F4HWN
     MENU_ITEM("Scramb",      MENU_SCR           ) // was "SCR"
 #endif
@@ -105,10 +109,12 @@
 #endif
     MENU_ITEM("D Live",      MENU_D_LIVE_DEC    ) // live DTMF decoder
     MENU_ITEM("VOX",         MENU_VOX           )
+#ifndef ENABLE_K10   /* K10: SysInf is the last visible item, see below */
 #ifdef ENABLE_FEAT_F4HWN
     MENU_ITEM("SysInf",      MENU_VOL           ) // was "VOL"
 #else
     MENU_ITEM("BatVol",      MENU_VOL           ) // was "VOL"
+#endif
 #endif
     MENU_ITEM("RxMode",      MENU_TDR           )
     MENU_ITEM("Sql",         MENU_SQL           )
@@ -166,6 +172,9 @@
 #ifdef ENABLE_FEAT_F4HWN_SET_FNT
     MENU_ITEM("SetFnt",      MENU_SET_FNT       )
 #endif
+#endif
+#ifdef ENABLE_K10
+    MENU_ITEM("SysInf",      MENU_VOL           ) // keep last
 #endif
     // hidden menu items from here on
     // enabled if pressing both the PTT and upper side button at power-on

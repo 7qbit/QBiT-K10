@@ -14,6 +14,9 @@
  *     limitations under the License.
  */
 
+#ifdef ENABLE_K10
+#include "app/k10_bw.h"
+#endif
 #include <string.h>
 
 #if !defined(ENABLE_OVERLAY)
@@ -351,7 +354,11 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
 
         case MENU_W_N:
             //*pMin = 0;
+#ifdef ENABLE_K10
+            *pMax = K10_BW_COUNT - 1;
+#else
             *pMax = ARRAY_SIZE(gSubMenu_W_N) - 1;
+#endif
             break;
 
         case MENU_RESET:
@@ -679,7 +686,12 @@ void MENU_AcceptSetting(void)
             return;
 
         case MENU_W_N:
+#ifdef ENABLE_K10
+            gTxVfo->CHANNEL_BANDWIDTH = K10_BW_IsNarrow(gSubMenuSelection) ? BANDWIDTH_NARROW : BANDWIDTH_WIDE;
+            gTxVfo->RX_BANDWIDTH      = gSubMenuSelection + 1;
+#else
             gTxVfo->CHANNEL_BANDWIDTH = gSubMenuSelection;
+#endif
             gRequestSaveChannel       = 1;
             return;
 
@@ -1185,7 +1197,11 @@ void MENU_ShowCurrentSetting(void)
             break;
 
         case MENU_W_N:
+#ifdef ENABLE_K10
+            gSubMenuSelection = K10_BW_Resolve(gTxVfo->RX_BANDWIDTH, gTxVfo->CHANNEL_BANDWIDTH != BANDWIDTH_WIDE);
+#else
             gSubMenuSelection = gTxVfo->CHANNEL_BANDWIDTH;
+#endif
             break;
 
 #ifndef ENABLE_FEAT_F4HWN

@@ -718,6 +718,9 @@ void ACTION_FM(void)
         RADIO_SelectVfos();
         RADIO_SetupRegisters(true);
 
+#ifdef ENABLE_K10
+        K10_SW_Enter();
+#endif
         FM_Start();
 
         gRequestDisplayScreen = DISPLAY_FM;
@@ -726,14 +729,14 @@ void ACTION_FM(void)
 }
 
 #if defined(ENABLE_K10) && defined(ENABLE_FMRADIO_EMBEDDED)
-// Side key: open that receiver, switch over to it, or leave it if it plays
+// Side key: open that receiver; while the radio plays it flips between FM and SW
 static void ACTION_Radio(bool shortwave)
 {
     bool ok = true;
 
-    if (gFmRadioMode && K10_SW_IsSelected() != shortwave)
-        ok = K10_SW_Select(shortwave);
-    else if (!gFmRadioMode && !K10_SW_Choose(shortwave))
+    if (gFmRadioMode)
+        ok = K10_SW_Select(!K10_SW_IsSelected());
+    else if (!K10_SW_Choose(shortwave))
         ok = false;
     else
         ACTION_FM();
@@ -923,6 +926,10 @@ void ACTION_Wn(void)
 
     pVfo->CHANNEL_BANDWIDTH = !pVfo->CHANNEL_BANDWIDTH;
 
+#ifdef ENABLE_K10
+    (void)isRx;
+    RADIO_ApplyRxBandwidth(pVfo);
+#else
     if (pVfo->Modulation == MODULATION_AM)
     {
         BK4819_SetFilterBandwidth(RADIO_GetAMFilterBandwidth(pVfo), true);
@@ -939,6 +946,7 @@ void ACTION_Wn(void)
     #endif
 
     BK4819_SetFilterBandwidth(bw, false);
+#endif
 }
 
 void ACTION_BackLight(void)

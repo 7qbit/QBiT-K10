@@ -21,7 +21,7 @@
 #include "ui/k10_sysinfo.h"
 #include "version.h"
 
-static const char *const kTabs[K10_SYSINFO_PAGES] = { "SYS", "ABOUT", "BUILD", "BATT" };
+static const char *const kTabs[K10_SYSINFO_PAGES] = { "SYS", "ABOUT", "BUILD", "BAT" };
 
 static void row(unsigned n, const char *label, const char *value)
 {
@@ -42,9 +42,9 @@ static void tabs(uint8_t active)
     K10_Dots(127, 11, 45, true);
 
     for (uint8_t i = 0; i < K10_SYSINFO_PAGES; i++) {
-        const unsigned w = K10_TextWidth(kTabs[i]) + 7u;
+        const unsigned w = K10_TextWidth(kTabs[i]) + 4u;
 
-        K10_Text(x + 4u, 2, kTabs[i]);
+        K10_Text(x + 2u, 2, kTabs[i]);
         if (i == active) {                  // open towards the panel
             K10_Fill(x + 1u, 0, w - 2u, 1, K10_SET);
             K10_Fill(x, 1, 1, 11, K10_SET);
@@ -67,7 +67,9 @@ void UI_K10_DrawSysInfo(uint8_t page)
         row(0, "Name", K10_FIRMWARE_NAME);
         row(1, "Version", K10_BLE_VERSION);
         row(2, "Base", "F4HWN " VERSION_STRING_2);
-        row(3, "Edition", Edition);
+#ifdef K10_CALLSIGN
+        row(3, "Call", K10_CALLSIGN);
+#endif
         break;
     case 1:
         row(0, "By", "7qbit");

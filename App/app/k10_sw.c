@@ -43,6 +43,7 @@ typedef struct {
     uint8_t  magic, selected, mode;
     uint8_t  stepAm, stepSsb, bwAm, bwSsb;
     uint32_t hz;
+    uint8_t  lastSsb;            // last mode other than AM
 } __attribute__((packed)) sw_record_t;
 
 typedef enum { CHIP_OFF, CHIP_AM, CHIP_SSB } chip_t;
@@ -59,6 +60,7 @@ static const uint16_t kBands[] = { 531, 1810, 3500, 3900, 5900, 7000, 7200, 9400
 
 static sw_record_t    sCfg;
 static bool           sLoaded;
+static bool           sRecall;         // next mode press goes back to lastSsb
 static chip_t         sChip;
 static uint8_t        sSaveTicks;
 static uint8_t        sInvalidTicks;
@@ -77,7 +79,10 @@ static void load(void)
     if (sCfg.magic != SW_MAGIC || sCfg.mode >= K10_SW_MODES || sCfg.stepAm >= ARRAY_SIZE(kStepAm)
         || sCfg.stepSsb >= ARRAY_SIZE(kStepSsb) || sCfg.bwAm >= ARRAY_SIZE(kBwAm)
         || sCfg.bwSsb >= ARRAY_SIZE(kBwSsb) || sCfg.hz < SW_MIN_HZ || sCfg.hz > SW_MAX_HZ)
-        sCfg = (sw_record_t){ SW_MAGIC, 0, K10_SW_AM, 1, 2, 0, 1, 9650000u };
+        sCfg = (sw_record_t){ SW_MAGIC, 0, K10_SW_AM, 1, 2, 0, 1, 9650000u, K10_SW_USB };
+    // records written before lastSsb existed
+    if (sCfg.lastSsb == K10_SW_AM || sCfg.lastSsb >= K10_SW_MODES)
+        sCfg.lastSsb = sCfg.mode != K10_SW_AM ? sCfg.mode : K10_SW_USB;
 }
 
 static void changed(void)
@@ -206,10 +211,22 @@ bool K10_SW_Choose(bool shortwave)
     return true;
 }
 
+// AM needs no SSB patch, so shortwave comes up quickly
+void K10_SW_Enter(void)
+{
+    load();
+    if (sCfg.mode != K10_SW_AM)
+        sCfg.lastSsb = sCfg.mode;
+    sCfg.mode = K10_SW_AM;
+    sRecall = true;
+}
+
 bool K10_SW_Select(bool shortwave)
 {
     if (!K10_SW_Choose(shortwave))
         return false;
+    if (shortwave)
+        K10_SW_Enter();
     gInputBoxIndex = 0;
     gAskToSave = gAskToDelete = false;
     FM_Silence();
@@ -316,7 +333,11 @@ static void type_digit(KEY_Code_t key)
 static void extra_key(KEY_Code_t key)
 {
     if (key == KEY_1) {
-        sCfg.mode = (uint8_t)((sCfg.mode + 1u) % K10_SW_MODES);
+        sCfg.mode = sRecall && sCfg.mode == K10_SW_AM ? sCfg.lastSsb
+                                                      : (uint8_t)((sCfg.mode + 1u) % K10_SW_MODES);
+        sRecall = false;
+        if (sCfg.mode != K10_SW_AM)
+            sCfg.lastSsb = sCfg.mode;
         if (sCfg.mode == K10_SW_CW)
             sCfg.bwSsb = 4;             // 500 Hz
         configure();

@@ -76,7 +76,7 @@ static const uint16_t kIcons[K10_ICON_COUNT][ICON] = {
 };
 
 static const char *const kNames[K10_ICON_COUNT] = {
-    "All settings", "GNSS + BLE", "Channels", "Scan",
+    "All", "GNSS + BLE", "Channels", "Scan",
     "Keys", "Display", "Audio", "Radio",
 };
 

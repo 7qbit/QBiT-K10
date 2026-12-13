@@ -325,6 +325,9 @@ typedef struct {
     uint8_t          outputPower;
     bool             frequencyReverse;
     uint8_t          channelBandwidth;
+#ifdef ENABLE_K10
+    uint8_t          rxBandwidth;
+#endif
     uint8_t          busyChannelLock;
     uint8_t          txLock;
 #ifdef ENABLE_DTMF_CALLING
@@ -339,6 +342,9 @@ void     SETTINGS_InitEEPROM(bool preserve_display_mode);
 void     SETTINGS_InitEEPROM(void);
 #endif
 void     SETTINGS_LoadCalibration(void);
+#ifdef ENABLE_K10
+void SETTINGS_K10_ApplyKeyDefaults(void);   // once per new default set
+#endif
 #ifdef ENABLE_K10
 uint8_t  SETTINGS_K10_SquelchValue(const uint8_t rec[12], unsigned i, unsigned level);
 #endif

@@ -22,7 +22,7 @@
 // Pixel drawing on the 128 x 56 frame buffer; off-screen pixels are dropped
 typedef enum { K10_SET, K10_CLEAR, K10_XOR } K10_Ink_t;
 
-#define K10_TEXT_PITCH 6u
+#define K10_TEXT_PITCH 7u
 
 void     K10_Pixel(unsigned x, unsigned y, K10_Ink_t ink);
 void     K10_Fill(unsigned x, unsigned y, unsigned w, unsigned h, K10_Ink_t ink);
