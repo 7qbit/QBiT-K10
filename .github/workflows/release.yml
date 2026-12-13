@@ -1,6 +1,6 @@
 name: Pre-Release
 
-# Tag v<version> (e.g. v0.2.0<F7) publishes the receive-only build (K10Test) as a pre-release.
+# Tag v<version> (e.g. v0.2.0<F7) publishes the K10Test build (transmit enabled) as a pre-release.
 on:
   push:
     tags: ['v*']
@@ -22,7 +22,7 @@ jobs:
         python3 -m unittest discover -s tools/k10backup
         python3 -m unittest discover -s tools/k10flash
 
-    - name: Build and check the receive-only firmware
+    - name: Build and check the firmware
       run: |
         chmod +x compile-firmware.sh
         ./compile-firmware.sh K10Test
@@ -34,7 +34,7 @@ jobs:
       run: |
         mkdir dist
         # "<" is not allowed in file names on every system
-        cp build/K10Test/QBiT-K10-test.bin "dist/QBiT-K10-test_${GITHUB_REF_NAME//</-}.bin"
+        cp build/K10Test/QBiT-K10-test.bin "dist/QBiT-K10_${GITHUB_REF_NAME//</-}.bin"
         (cd dist && sha256sum *.bin > SHA256SUMS)
         gh release create "$GITHUB_REF_NAME" dist/* --prerelease \
           --title "QBiT-K10 ${GITHUB_REF_NAME} (PreStable, experimental)" \

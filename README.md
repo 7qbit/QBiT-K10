@@ -10,7 +10,7 @@ Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v0.6.0<F7` (PreStable).
+Version `v0.7.0<F7` (PreStable). Releases can transmit, see [Transmitting](#transmitting).
 
 ## Hardware
 
@@ -84,7 +84,7 @@ USB-C. Stock restore and a test build have been flashed with
 [f0c's web flasher](https://f0c.github.io/uv-k10-pro-flasher/) and with `tools/k10flash`:
 
 ```sh
-python3 tools/k10flash/flash_k10.py build/K10Test/QBiT-K10-test.bin
+python3 tools/k10flash/flash_k10.py build/K10Test/QBiT-K10-test.bin --allow-tx
 ```
 
 If the radio ignores the power switch: remove battery and USB for 30 s, set the switch to on,
@@ -92,7 +92,7 @@ hold PTT, insert the battery and connect USB.
 
 ## Radio and apps
 
-The `K10Test` preset (the released and the transmit build) has one built-in radio screen and no
+The `K10Test` preset (the released build) has one built-in radio screen and no
 app loader, so flashing the firmware is the whole installation. Both radio actions can be put
 on the side keys (menu `F1Shrt`, `F1Long`, `F2Shrt`, ...).
 
@@ -136,6 +136,7 @@ on the K10, so the flash security registers are never written.
 |---|---|
 | Stock backup and restore, flashing, start-up, keys | tested |
 | Squelch | tested |
+| VFO and memory mode, `BW` menu, CAPS font | tested |
 | Colour settings, icon menu, A/B screen | in use, not fully confirmed |
 | Broadcast FM (built into the `K10Test` preset) | plays |
 | Shortwave, typed entry, live view, app installer | not yet confirmed |
@@ -144,7 +145,9 @@ on the K10, so the flash security registers are never written.
 
 ## Transmitting
 
-You are responsible for every transmission and must follow your local rules. With F Lock
+Since `v0.7.0<F7` the released builds can transmit. You need the licence for it, you are
+responsible for every transmission and must follow your local rules. Transmit power and
+spectrum have not been measured. With F Lock
 `DEFAULT` the K10 port transmits on 144-148 MHz and 430-440 MHz only. Widening this is not
 advised: the transmitter is not calibrated for other bands.
 

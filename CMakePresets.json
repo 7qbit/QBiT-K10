@@ -146,7 +146,6 @@
             "name": "K10Test",
             "inherits": "K10",
             "cacheVariables": {
-                "ENABLE_K10_TX": false,
                 "ENABLE_K10_BLE": false,
                 "ENABLE_FEAT_F4HWN_K5VIEWER": true,
                 "ENABLE_FEAT_F4HWN_OVERLAY_APPS": false,

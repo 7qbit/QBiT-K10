@@ -19,7 +19,7 @@ jobs:
         python3 -m unittest discover -s tools/k10backup
         python3 -m unittest discover -s tools/k10flash
 
-    - name: Compile receive-only firmware and K10 overlay apps
+    - name: Compile firmware and K10 overlay apps
       run: |
         chmod +x compile-firmware.sh compile-app.sh
         ./compile-firmware.sh K10Test
