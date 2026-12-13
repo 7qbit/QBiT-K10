@@ -27,6 +27,10 @@ Version `v0.5.0<F7` (PreStable).
 The power switch does not cut the supply; the firmware has to watch PB7.
 
 <p align="center">
+  <img src=".github/assets/screens.jpg" width="820" alt="Six screens of QBiT-K10 on the radio: A/B view with memory channels, A/B view with VFOs, shortwave, menu categories, colour setting, system information">
+</p>
+
+<p align="center">
   <img src=".github/assets/uv-k10-pro.jpg" width="360" alt="Quansheng UV-K10 Pro">
   <br>
   <sub>Manufacturer's product image © Quansheng, showing the stock firmware. Not covered by this project's license.</sub>
@@ -34,7 +38,6 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 
 ## Changes to the port
 
-- `K10Test` preset: transmit lock at the BK4829 register write.
 - Squelch uses the factory calibration of the radio unchanged.
 - Menu categories as eight icons with the name in the bottom bar. The categories Power,
   Timers and DTMF are gone, their settings remain under All.
@@ -53,11 +56,9 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 Requires Docker.
 
 ```sh
-./compile-firmware.sh K10Test                        # receive only
+./compile-firmware.sh K10Test
 python3 tools/k10flash/check_image.py build/K10Test
 ```
-
-The `K10` preset can transmit. Released binaries are receive only.
 
 ## Backup before flashing
 

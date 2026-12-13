@@ -6,7 +6,6 @@
 
 Version `v0.5.0<F7`, PreStable. Quansheng **UV-K10 Pro only**.
 
-- Receive-only build (`K10Test`): transmitting is locked. The lock has not been verified by measurement.
 - New: one radio screen for broadcast FM (now one range, 64-108 MHz) and shortwave
   (AM, LSB, USB, CW). Key `0` opens it, `F`+`0` or a long press switches, both can be put
   on the side keys. Shortwave frequencies are typed and shown down to the Hz.

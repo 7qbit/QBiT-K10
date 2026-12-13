@@ -568,9 +568,11 @@ static void Key_UP_DOWN(uint8_t state, int8_t Step)
         return;
     }
 
+#ifndef ENABLE_K10                                  // on the K10 ">" always tunes up
     if (!gEeprom.SET_NAV) {
         Step = -Step;
     }
+#endif
 
 #ifdef ENABLE_K10
     // holding the key speeds up: 0.1, 0.5, then 1 MHz per repeat

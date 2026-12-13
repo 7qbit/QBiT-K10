@@ -37,5 +37,5 @@ jobs:
         cp build/K10Test/QBiT-K10-test.bin "dist/QBiT-K10-test_${GITHUB_REF_NAME//</-}.bin"
         (cd dist && sha256sum *.bin > SHA256SUMS)
         gh release create "$GITHUB_REF_NAME" dist/* --prerelease \
-          --title "QBiT-K10 ${GITHUB_REF_NAME} (PreStable, do not install)" \
+          --title "QBiT-K10 ${GITHUB_REF_NAME} (PreStable, experimental)" \
           --notes-file .github/release-notes.md
