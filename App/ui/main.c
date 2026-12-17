@@ -1000,9 +1000,9 @@ void UI_DisplayAudioScope(void)
  * a needle and the numbers below. Drawn in y 17..37; the status strip starts
  * at y 40. Scale: S1 = -141 dBm .. S9 = -93 dBm .. +40 = -53 dBm. */
 #define AM_CX    64
-#define AM_CY    41
-#define AM_RX    37
-#define AM_RY    24
+#define AM_CY    38
+#define AM_RX    42
+#define AM_RY    21
 #define AM_SPAN  62          /* degrees to each side of the vertical */
 
 static int am_sin1000(int deg)      /* 0..90 degrees, steps of 5 */
@@ -1079,8 +1079,9 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9)
     /* needle */
     int level = dBm < -141 ? -141 : dBm > -53 ? -53 : dBm;
     am_point((level + 141) * 1000 / 88, 880, &x1, &y1);
-    am_line(AM_CX, AM_CY, x1, y1);
-    am_line(AM_CX + 1, AM_CY, x1 + 1, y1);
+    am_point((level + 141) * 1000 / 88, 250, &x0, &y0);     /* the needle starts off the pivot */
+    am_line(x0, y0, x1, y1);
+    am_line(x0 + 1, y0, x1 + 1, y1);
 
     /* name left, S value right at the top; the noise floor in dBm right below the arc */
     GUI_DisplaySmallest("S-METER", 2, 18, false, true);
@@ -1089,8 +1090,15 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9)
     else
         sprintf(text, "S%u", sLevel);
     K10_Text(127u - K10_TextWidth(text), 17, text);
+    /* received signal, large, below the needle's pivot */
     sprintf(text, "%d", dBm);
-    GUI_DisplaySmallest(text, (uint8_t)(AM_CX - (int)(strlen(text) * 4 - 1) / 2), 42, false, true);
+    K10_Text(AM_CX - K10_TextWidth(text) / 2u, 40, text);
+    /* noise floor: the last level seen while nothing was received, small, above the VFO bar */
+    static int16_t noise = -200;
+    if (!FUNCTION_IsRx() || noise == -200)
+        noise = dBm;
+    sprintf(text, "N%d", noise);
+    GUI_DisplaySmallest(text, 2, 42, false, true);
 }
 #endif
 
