@@ -2352,6 +2352,9 @@ void APP_TimeSlice500ms(void)
     )
     {
         if (gSleepModeCountdown_500ms > 0 && --gSleepModeCountdown_500ms == 0) {
+#ifdef ENABLE_K10
+            BOARD_K10_PowerOffUntilCycled();    /* really off, no blinking deep sleep */
+#endif
             gBacklightCountdown_500ms = 0;
             gPowerSave_10ms = 1;
             gWakeUp = true;

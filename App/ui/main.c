@@ -1135,8 +1135,15 @@ void DisplayRSSIBar(const bool now)
     }
     else
     {
+#ifdef ENABLE_K10
+        /* bold name font: its 7 rows sit in the 8 px line, one pixel of air above and below */
+        sprintf(str, "%4d", display_rssi_dBm);
+        K10_TextBold(2, line * 8u, str);
+        K10_Text(2 + 4 * K10_TEXT_PITCH, line * 8u, "dBm");
+#else
         sprintf(str, "% 4d %s", display_rssi_dBm, "dBm");
         GUI_DisplaySmallest(str, 2, MAIN_CENTER_LN(41, 25), false, true);
+#endif
     }
 
     if(overS9Bars == 0) {

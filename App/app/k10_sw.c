@@ -53,10 +53,10 @@ static const uint16_t kStepSsb[] = { 1, 10, 100, 500, 1000, 5000 };
 // filter codes of the chip: AM 0..6, SSB and CW 0..5
 static const char kBwAm[7][4]  = { "6k", "4k", "3k", "2k", "1k", "1.8", "2.5" };
 static const char kBwSsb[6][4] = { "1.2", "2.2", "3k", "4k", ".5k", "1k" };
-// shortwave broadcast and amateur bands, kHz
-static const uint16_t kBands[] = { 531, 1810, 3500, 3900, 5900, 7000, 7200, 9400,
-                                   11600, 14000, 15100, 17480, 18068, 21000, 21450,
-                                   24890, 25670, 28000 };
+// Bands of the tab bar: LW, MW, shortwave (everything else), then 20, 15 and 10 m.
+// Frequency of a tab on first use; afterwards the one it was left on.
+static const uint32_t kBandStartHz[K10_SW_BANDS] = { 153000u, 1000000u, 9650000u, 14200000u, 21200000u, 28500000u };
+static uint32_t       sBandHz[K10_SW_BANDS];
 
 static sw_record_t    sCfg;
 static bool           sLoaded;
@@ -265,13 +265,32 @@ static void step(int direction)
     retune(hz);
 }
 
+unsigned K10_SW_Band(void)
+{
+    load();
+    const uint32_t hz = sCfg.hz;
+
+    if (hz < 520000u)
+        return 0;
+    if (hz <= 1710000u)
+        return 1;
+    if (hz >= 14000000u && hz <= 14350000u)
+        return 3;
+    if (hz >= 21000000u && hz <= 21450000u)
+        return 4;
+    if (hz >= 28000000u && hz <= 29700000u)
+        return 5;
+    return 2;
+}
+
+// BAND: the next tab, on the frequency it was left on
 static void next_band(void)
 {
-    unsigned i = 0;
+    const unsigned current = K10_SW_Band();
+    const unsigned next = (current + 1u) % K10_SW_BANDS;
 
-    while (i < ARRAY_SIZE(kBands) && kBands[i] <= sCfg.hz / 1000u)
-        i++;
-    retune(kBands[i < ARRAY_SIZE(kBands) ? i : 0] * 1000u);
+    sBandHz[current] = sCfg.hz;
+    retune(sBandHz[next] ? sBandHz[next] : kBandStartHz[next]);
 }
 
 void K10_SW_SignalInvalid(void)
@@ -329,10 +348,10 @@ static void type_digit(KEY_Code_t key)
         apply_entry();
 }
 
-// A/B = bandwidth, V/M = next band, BAND = mode
+// A/B = bandwidth, BAND = next band, V/M = modulation
 static void extra_key(KEY_Code_t key)
 {
-    if (key == KEY_1) {
+    if (key == KEY_3) {
         sCfg.mode = sRecall && sCfg.mode == K10_SW_AM ? sCfg.lastSsb
                                                       : (uint8_t)((sCfg.mode + 1u) % K10_SW_MODES);
         sRecall = false;
@@ -349,7 +368,7 @@ static void extra_key(KEY_Code_t key)
             sCfg.bwAm = (uint8_t)((sCfg.bwAm + 1u) % ARRAY_SIZE(kBwAm));
         set_bandwidth();
         changed();
-    } else if (key == KEY_3) {
+    } else if (key == KEY_1) {
         next_band();
     }
 }

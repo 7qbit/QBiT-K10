@@ -29,6 +29,7 @@ void     BOARD_Init(void);
 void     BOARD_K10_PowerPoll10ms(void);
 void     BOARD_K10_PowerTick10ms(void);
 void     BOARD_K10_PowerOff(void) __attribute__((noreturn));
+void     BOARD_K10_PowerOffUntilCycled(void) __attribute__((noreturn));   // switch still on: wait for off, then on
 #endif
 
 #endif

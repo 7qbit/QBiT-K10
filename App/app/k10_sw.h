@@ -25,6 +25,8 @@
 // broadcast FM
 enum { K10_SW_AM, K10_SW_LSB, K10_SW_USB, K10_SW_CW, K10_SW_MODES };
 
+#define K10_SW_BANDS 6      // LW, MW, SW, 20 m, 15 m, 10 m
+
 typedef struct {
     uint32_t hz;
     uint8_t  mode;
@@ -35,6 +37,7 @@ typedef struct {
 } K10_SW_State_t;
 
 const K10_SW_State_t *K10_SW_State(void);
+unsigned K10_SW_Band(void);          // tab of the tuned frequency
 
 bool K10_SW_IsSelected(void);        // the radio screen shows shortwave, not FM
 bool K10_SW_Choose(bool shortwave);  // remember it; false: no Si4732 on this radio

@@ -44,37 +44,61 @@ static void DrawHeader(const char *title, const char *detail)
     K10_Fill(0, 0, 128, 9, K10_XOR);
 }
 
-static void DrawTabs(const char *const *names, unsigned active)
+// Tab bar across the top: `count` equal tabs, the active one inverted
+static void DrawTabs(const char *const *names, unsigned count, unsigned active)
 {
-    for (unsigned i = 0; i < 4; i++)
-        K10_Text(i * 32u + 16u - K10_TextWidth(names[i]) / 2u, 1, names[i]);
+    const unsigned w = 128u / count, off = (128u - w * count) / 2u;
+
+    for (unsigned i = 0; i < count; i++)
+        K10_Text(off + i * w + w / 2u - K10_TextWidth(names[i]) / 2u, 1, names[i]);
     K10_Fill(0, 9, 128, 1, K10_SET);
-    K10_Fill(active * 32u + 1u, 0, 30, 9, K10_XOR);
-    K10_Fill(active * 32u + 1u, 0, 1, 1, K10_CLEAR);       // round the corners
-    K10_Fill(active * 32u + 30u, 0, 1, 1, K10_CLEAR);
+    K10_Fill(off + active * w + 1u, 0, w - 2u, 9, K10_XOR);
+    K10_Fill(off + active * w + 1u, 0, 1, 1, K10_CLEAR);       // round the corners
+    K10_Fill(off + active * w + w - 2u, 0, 1, 1, K10_CLEAR);
 }
 
-static void DrawInvalid(void)
+// Column on the left, one entry per line, the active one inverted
+#define SIDE_W 24u          // column and its dividing line
+static void DrawSideColumn(const char *const *names, unsigned count, unsigned active)
 {
-    K10_TextBold(43, 20, "INVALID");
-    K10_Fill(30, 17, 68, 13, K10_XOR);
+    for (unsigned i = 0; i < count; i++) {
+        const unsigned y = 11u + i * 11u;
+
+        K10_Text(12u - K10_TextWidth(names[i]) / 2u, y + 2u, names[i]);
+        if (i == active) {
+            K10_Fill(0, y, SIDE_W - 2u, 10, K10_XOR);
+            K10_Fill(0, y, 1, 1, K10_CLEAR);                    // round the corners
+            K10_Fill(SIDE_W - 3u, y, 1, 1, K10_CLEAR);
+            K10_Fill(0, y + 9u, 1, 1, K10_CLEAR);
+            K10_Fill(SIDE_W - 3u, y + 9u, 1, 1, K10_CLEAR);
+        }
+    }
+    K10_Fill(SIDE_W - 1u, 11, 1, 45, K10_SET);
 }
 
-static void DrawCorners(void)
+// dx moves the message when the left of the screen is taken by the side column
+static void DrawInvalid(unsigned dx)
+{
+    K10_TextBold(43u + dx, 20, "INVALID");
+    K10_Fill(30u + dx, 17, 68, 13, K10_XOR);
+}
+
+// frame marks around the frequency, from x0 to the right edge
+static void DrawCorners(unsigned x0)
 {
     for (unsigned right = 0; right < 2; right++)
         for (unsigned bottom = 0; bottom < 2; bottom++) {
-            K10_Fill(right ? 124 : 0, bottom ? 30 : 12, 4, 1, K10_SET);
-            K10_Fill(right ? 127 : 0, bottom ? 27 : 12, 1, 4, K10_SET);
+            K10_Fill(right ? 124 : x0, bottom ? 30 : 12, 4, 1, K10_SET);
+            K10_Fill(right ? 127 : x0, bottom ? 27 : 12, 1, 4, K10_SET);
         }
 }
 
-// left text, then right aligned: detail and the receiver as a badge
-static void DrawInfo(const char *left, const char *detail, const char *badge)
+// left text from x0, then right aligned: detail and the receiver as a badge
+static void DrawInfo(unsigned x0, const char *left, const char *detail, const char *badge)
 {
     const unsigned x = 128u - K10_TextWidth(badge) - 4u;
 
-    K10_Text(2, 33, left);
+    K10_Text(x0, 33, left);
     K10_Text(x - 4u - K10_TextWidth(detail), 33, detail);
     K10_Text(x + 2u, 33, badge);
     K10_Fill(x, 32, 128u - x, 9, K10_XOR);
@@ -116,10 +140,8 @@ static void DrawSWDigits(const char digits[8], bool showHz)
     const char big[] = { digits[0], digits[1], '.', digits[2], digits[3], digits[4], '\0' };
     const char hz[] = { digits[5], digits[6], digits[7], '\0' };
 
-    UI_DisplayFrequency(big, 10, 2, false);
-    if (showHz)
-        K10_Text(82, 23, hz);
-    K10_Text(105, 23, "MHz");
+    UI_DisplayFrequency(big, SIDE_W + 4u, 2, false);
+    K10_Text(SIDE_W + 74u, 23, showHz ? hz : "MHz");
 }
 
 // Signal level below the frequency; only these two lines are sent while the
@@ -129,12 +151,13 @@ static void DrawMeter(void)
     const K10_SW_State_t *sw = K10_SW_State();
     char text[24];
 
-    for (unsigned x = 0; x < 128; x++)
+    for (unsigned x = SIDE_W; x < 128; x++) {
         gFrameBuffer[5][x] &= 1;            // the top row belongs to the info badge
-    memset(gFrameBuffer[6], 0, sizeof(gFrameBuffer[6]));
+        gFrameBuffer[6][x] = 0;
+    }
     sprintf(text, "SIG %u  SNR %u", sw->rssi, sw->snr);
-    K10_Text(2, 41, text);
-    K10_Segments(0, 49, 128, 6, sw->rssi >= 80 ? 100 : sw->rssi * 100u / 80u);
+    K10_Text(SIDE_W + 2u, 41, text);
+    K10_Segments(SIDE_W + 2u, 49, 126u - SIDE_W, 6, sw->rssi >= 80 ? 100 : sw->rssi * 100u / 80u);
 }
 
 void UI_DisplaySWMeter(void)
@@ -151,17 +174,19 @@ void UI_DisplaySWMeter(void)
 static void DisplaySW(void)
 {
     static const char *const modes[K10_SW_MODES] = { "AM", "LSB", "USB", "CW" };
+    static const char *const bands[K10_SW_BANDS] = { "LW", "MW", "SW", "20m", "15m", "10m" };
     const K10_SW_State_t *sw = K10_SW_State();
     char text[24], bandwidth[12];
 
     UI_DisplayClear();
-    DrawTabs(modes, sw->mode);
-    DrawCorners();
+    DrawTabs(bands, K10_SW_BANDS, K10_SW_Band());
+    DrawSideColumn(modes, K10_SW_MODES, sw->mode);
+    DrawCorners(SIDE_W + 1u);
 
     if (sw->loading) {
-        K10_TextBold(34, 20, "LOADING...");
+        K10_TextBold(SIDE_W + 22u, 20, "LOADING...");
     } else if (K10_SW_InvalidShown()) {
-        DrawInvalid();
+        DrawInvalid(SIDE_W / 2u);
     } else if (gInputBoxIndex) {
         for (unsigned i = 0; i < 8; i++)
             text[i] = i < gInputBoxIndex ? (char)('0' + gInputBox[i]) : '-';
@@ -180,7 +205,7 @@ static void DisplaySW(void)
     else
         sprintf(text, "STEP %u", sw->stepHz);
     sprintf(bandwidth, "BW %s", sw->bandwidth);
-    DrawInfo(text, bandwidth, "SW");
+    DrawInfo(SIDE_W + 2u, text, "", bandwidth);
     DrawMeter();
 
 #ifdef ENABLE_FEAT_F4HWN
@@ -202,7 +227,7 @@ void UI_DisplayFM(void)
 
     UI_DisplayClear();
     DrawHeader("FM RADIO", "64-108");
-    DrawCorners();
+    DrawCorners(0);
 
     if (gAskToSave)
         strcpy(mode, "SAVE?");
@@ -232,7 +257,7 @@ void UI_DisplayFM(void)
         sprintf(text, "CH-%02u", gEeprom.FM_SelectedChannel + 1);
 
     if (K10_SW_InvalidShown())
-        DrawInvalid();
+        DrawInvalid(0);
     else if (text[0])
         K10_TextBold((128u - K10_TextWidth(text)) / 2u, 20, text);
     else {
@@ -246,7 +271,7 @@ void UI_DisplayFM(void)
         K10_Text(105, 23, "MHz");
     }
 
-    DrawInfo(mode, "", "FM");
+    DrawInfo(2, mode, "", "FM");
     DrawDial(frequency);
 
 #ifdef ENABLE_FEAT_F4HWN

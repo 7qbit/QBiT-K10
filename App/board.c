@@ -310,6 +310,17 @@ static bool K10_PowerSwitchOn(void)
     return GPIO_IsInputPinSet(GPIO_PIN_POWER_SW);
 }
 
+/* The switch is still on (auto power off): stay off until it was switched off
+ * and on again. Without this the wake-up loop below would see "on" at once and
+ * reset the radio straight away. */
+static bool gK10NeedSwitchCycle;
+
+void BOARD_K10_PowerOffUntilCycled(void)
+{
+    gK10NeedSwitchCycle = true;
+    BOARD_K10_PowerOff();
+}
+
 void BOARD_K10_PowerOff(void)
 {
     /* No interrupts from here on (delays poll SysTick->VAL, WFE wakes on the
@@ -365,6 +376,29 @@ void BOARD_K10_PowerOff(void)
     LL_EXTI_EnableEvent(LL_EXTI_LINE_7);
 
     for (;;) {
+        if (gK10NeedSwitchCycle) {
+            if (!K10_PowerSwitchOn()) {
+                gK10NeedSwitchCycle = false;         /* seen off: normal wake-up from here */
+                LL_EXTI_DisableFallingTrig(LL_EXTI_LINE_7);
+                LL_EXTI_EnableRisingTrig(LL_EXTI_LINE_7);
+                continue;
+            }
+            /* wait for the falling edge instead of the rising one */
+            LL_EXTI_DisableRisingTrig(LL_EXTI_LINE_7);
+            LL_EXTI_EnableFallingTrig(LL_EXTI_LINE_7);
+            LL_EXTI_ClearFlag(LL_EXTI_LINE_7);
+            if (!K10_PowerSwitchOn())
+                continue;                            /* fell before the event was armed */
+            SysTick->CTRL &= ~SysTick_CTRL_ENABLE_Msk;
+            PWR->CR1 |= PWR_CR1_LPR | PWR_CR1_VOS;
+            SCB->SCR |= SCB_SCR_SLEEPDEEP_Msk;
+            __SEV();
+            __WFE();
+            __WFE();
+            SCB->SCR &= ~SCB_SCR_SLEEPDEEP_Msk;
+            SysTick->CTRL |= SysTick_CTRL_ENABLE_Msk;
+            continue;
+        }
         uint8_t on = 0;
         while (on < 7 && K10_PowerSwitchOn()) {
             on++;
