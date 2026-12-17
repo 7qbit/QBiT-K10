@@ -1085,7 +1085,7 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9)
     /* name and numbers */
     GUI_DisplaySmallest("S-METER", 2, 18, false, true);
     sprintf(text, "%d", dBm);
-    K10_Text(2, 30, text);
+    GUI_DisplaySmallest(text, 2, 32, false, true);
     if (overS9)
         sprintf(text, "+%u", overS9);
     else
@@ -1384,16 +1384,16 @@ static void UI_MAIN_DrawAprsLines(bool now)
     const bool time_ln = true;
 #endif
     if (time_ln)
-        memset(gFrameBuffer[6], 0, 104);
+        memset(gFrameBuffer[5], 0, LCD_WIDTH);      /* also wipes the old status strip */
     if (time_ln && K10_Clock_Utc()) {
         k10_tm_t tm;                             /* straight from the RTC, local time */
         K10_Clock_Split(K10_Clock_Local(), &tm);
         sprintf(t, "%02u-%02u %02u:%02u", tm.month, tm.day, tm.hour, tm.min);
-        UI_PrintStringSmallNormal(t, 2, 0, 6);
+        UI_PrintStringSmallNormal(t, 2, 0, 5);
     }
     aprs_lines_on = true;
     if (now) {
-        if (time_ln) ST7565_BlitLine(6);
+        if (time_ln) ST7565_BlitLine(5);
     }
 }
 #endif
@@ -1644,7 +1644,7 @@ static void UI_MAIN_DrawK10Memory(unsigned line, uint16_t channel, uint32_t freq
 }
 
 static void UI_MAIN_DrawK10Bar(unsigned line, const VFO_Info_t *vfo, uint16_t channel,
-                               bool tx, bool mainVfo, const char *tag)
+                               bool tx, bool mainVfo, const char *tag, const char *name)
 {
     static const char *const power[3] = { "LOW", "MID", "HIGH" };
     const FREQ_Config_t *config = tx ? vfo->pTX : vfo->pRX;
@@ -1687,7 +1687,10 @@ static void UI_MAIN_DrawK10Bar(unsigned line, const VFO_Info_t *vfo, uint16_t ch
 
     // the mode gives way to the settings
     const int room = (126 - 4 * n) / 4 - 1;
-    snprintf(left, sizeof(left), "%s%s%s", tag, tag[0] ? " " : "", IS_MR_CHANNEL(channel) ? "MEM" : "VFO");
+    if (name)
+        snprintf(left, sizeof(left), "%s", name);
+    else
+        snprintf(left, sizeof(left), "%s%s%s", tag, tag[0] ? " " : "", IS_MR_CHANNEL(channel) ? "MEM" : "VFO");
     if (room >= 0 && room < (int)strlen(left))
         left[room] = '\0';
 
@@ -2472,7 +2475,7 @@ void UI_DisplayMain(void)
 #ifdef ENABLE_K10
         if (k10Dual)
         {
-            UI_MAIN_DrawK10Bar(line, vfoInfo, displayChannel, mode == VFO_MODE_TX, isMainVFO, k10Tag);
+            UI_MAIN_DrawK10Bar(line, vfoInfo, displayChannel, mode == VFO_MODE_TX, isMainVFO, k10Tag, NULL);
             continue;
         }
 #endif
@@ -2775,6 +2778,17 @@ void UI_DisplayMain(void)
            }
         }
 #endif
+#ifdef ENABLE_K10
+        if (isMainOnly() && !gDTMF_InputMode) {
+            /* the same dark bar as the A / B view, at the very bottom: VFO A / B or M-A / M-B;
+             * it replaces the small strip, which is wiped with the date line below */
+            const bool mem = IS_MR_CHANNEL(displayChannel);
+            const char *name = activeTxVFO ? (mem ? "M-B" : "VFO B") : (mem ? "M-A" : "VFO A");
+
+            UI_MAIN_DrawK10Bar(4, vfoInfo, displayChannel, gCurrentFunction == FUNCTION_TRANSMIT,
+                               isMainVFO, "", name);
+        }
+#endif
     }
 
 #ifdef ENABLE_FEAT_F4HWN_FULL_WATCH
@@ -2939,7 +2953,9 @@ void UI_DisplayMain(void)
 #endif
         sprintf(String, "VFO %s", activeTxVFO ? "B" : "A");
 
-#ifdef ENABLE_FEAT_F4HWN
+#ifdef ENABLE_K10
+        /* the bar at the bottom carries VFO A / B */
+#elif defined(ENABLE_FEAT_F4HWN)
         GUI_DisplaySmallestInverse(String, 107, 6, false, true, 127);
 #else
         GUI_DisplaySmallest(String, 107, 49, false, true);
