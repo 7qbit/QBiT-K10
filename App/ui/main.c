@@ -1055,22 +1055,20 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
 
     K10_Fill(0, 16, 128, 31, K10_CLEAR);
 
-    /* the arc; the part above S9 is drawn double */
-    am_point(0, 1000, &x0, &y0);
-    for (int f = AM_EDGE; f <= 1000; f += AM_EDGE) {     /* straight edges: a polygon, not a circle */
-        am_point(f, 1000, &x1, &y1);
+    /* the arc: straight edges from mark to mark, so every dot sits exactly on the line */
+    am_point(ticks[0].f, 1000, &x0, &y0);
+    for (unsigned i = 1; i < sizeof(ticks) / sizeof(ticks[0]); i++) {
+        am_point(ticks[i].f, 1000, &x1, &y1);
         am_line(x0, y0, x1, y1, false);
         x0 = x1;
         y0 = y1;
     }
     for (unsigned i = 0; i < sizeof(ticks) / sizeof(ticks[0]); i++) {
-        const bool major = i == 0 || i == 4 || i >= 5;
-        /* a dot on the arc instead of a tick: 3 x 3 for the main marks, 2 x 2 for the others */
+        /* a 3 x 3 dot on each mark, the number right below it */
         am_point(ticks[i].f, 1000, &x0, &y0);
-        K10_Fill((unsigned)(x0 - (major ? 1 : 0)), (unsigned)(y0 - (major ? 1 : 0)), major ? 3u : 2u, major ? 3u : 2u, K10_SET);
-        am_point(ticks[i].f, 700, &x0, &y0);
+        K10_Fill((unsigned)(x0 - 1), (unsigned)(y0 - 1), 3, 3, K10_SET);
         const int w = (int)strlen(ticks[i].label) * 4 - 1;
-        GUI_DisplaySmallest(ticks[i].label, (uint8_t)(x0 - w / 2), (uint8_t)(y0 - 2), false, true);
+        GUI_DisplaySmallest(ticks[i].label, (uint8_t)(x0 - w / 2), (uint8_t)(y0 + 3), false, true);
     }
 
     /* needle */
