@@ -66,7 +66,7 @@ void UI_K10_DrawSysInfo(uint8_t page)
     case 0:
         row(0, "Name", K10_FIRMWARE_NAME);
         row(1, "Version", K10_BLE_VERSION);
-        row(2, "Base", "F4HWN " VERSION_STRING_2);
+        row(2, "Git", BuildCommit);       /* commit this build was made from */
 #ifdef K10_CALLSIGN
         row(3, "Call", K10_CALLSIGN);
 #endif
