@@ -53,8 +53,6 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 - Arrow keys tune in the right direction
 - GNSS setting kept over restarts
 - Back to the radio after a reception
-- Smaller font on the power-on voltage screen
-- Call sign in the system information
 
 ### `v0.7.0<F7`
 
