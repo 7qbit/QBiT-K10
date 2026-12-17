@@ -1003,7 +1003,8 @@ void UI_DisplayAudioScope(void)
 #define AM_CY    39
 #define AM_RX    56
 #define AM_RY    21
-#define AM_SPAN  62          /* degrees to each side of the vertical */
+#define AM_SPAN  62
+#define AM_EDGE  250         /* per mille of the arc per polygon edge */          /* degrees to each side of the vertical */
 
 static int am_sin1000(int deg)      /* 0..90 degrees, steps of 5 */
 {
@@ -1056,7 +1057,7 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
 
     /* the arc; the part above S9 is drawn double */
     am_point(0, 1000, &x0, &y0);
-    for (int f = 20; f <= 1000; f += 20) {
+    for (int f = AM_EDGE; f <= 1000; f += AM_EDGE) {     /* straight edges: a polygon, not a circle */
         am_point(f, 1000, &x1, &y1);
         am_line(x0, y0, x1, y1, false);
         x0 = x1;
@@ -1064,10 +1065,10 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
     }
     for (unsigned i = 0; i < sizeof(ticks) / sizeof(ticks[0]); i++) {
         const bool major = i == 0 || i == 4 || i >= 5;
-        am_point(ticks[i].f, 1000, &x0, &y0);
+        am_point(ticks[i].f, 980, &x0, &y0);
         am_point(ticks[i].f, major ? 880 : 920, &x1, &y1);
         am_line(x0, y0, x1, y1, false);
-        am_point(ticks[i].f, 600, &x0, &y0);
+        am_point(ticks[i].f, 700, &x0, &y0);
         const int w = (int)strlen(ticks[i].label) * 4 - 1;
         GUI_DisplaySmallest(ticks[i].label, (uint8_t)(x0 - w / 2), (uint8_t)(y0 - 2), false, true);
     }
