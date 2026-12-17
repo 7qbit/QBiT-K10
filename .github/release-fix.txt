@@ -1,2 +1,0 @@
-v1.1.0<F7
-# notes aligned with the README
