@@ -595,17 +595,17 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
 #endif
         /* bits 6..5: APRS TX position source (0 GNSS, 1 FIX, 2 BT; erased = GNSS) */
         gSetting_k10_aprs_pos = (Data[2] == 0xFF || ((Data[2] >> 5) & 3u) > 2u) ? 0 : (uint8_t)((Data[2] >> 5) & 3u);
-        gSetting_set_lck = ((Data[2] & 0x1F) < SET_LCK_LEN) ? (Data[2] & 0x1F) : SET_LCK_KEYS;
+        /* bit 4: GNSS off (0 = on). It must not live in the display byte: bit 5 of that one
+         * means "uninitialised", so a saved "off" made the whole byte invalid and GNSS came
+         * back on at every start. An erased byte reads as off. */
+        gSetting_k10_gps = !(Data[2] & 0x10u);
+        gSetting_set_lck = ((Data[2] & 0x0F) < SET_LCK_LEN) ? (Data[2] & 0x0F) : SET_LCK_KEYS;
 #else
         gSetting_set_lck = (Data[2] < SET_LCK_LEN) ? Data[2] : SET_LCK_KEYS;
 #endif
         gSetting_set_met = (tmp >> 2) & 0x01;
         gSetting_set_gui = (tmp >> 3) & 0x01;
 #ifdef ENABLE_K10
-        /* K10: GPS on when this bit is 0. The upstream first-boot reset writes
-         * back an erased 0xFF with only bit 4 cleared (0xEF), so a 1 must mean
-         * "off" or every new install starts with GPS on. */
-        gSetting_k10_gps = ((tmp >> 1) & 0x01) == 0;
 #endif
 #ifdef ENABLE_FEAT_F4HWN_SET_FNT
         gSetting_set_fnt = (Data[3] < FONT_VARIANT_COUNT)
@@ -1396,7 +1396,6 @@ void SETTINGS_SaveSettings(void)
             (gSetting_set_met << 2) |
             (gSetting_set_gui << 3);
 #ifdef ENABLE_K10
-    tmp |= gSetting_k10_gps ? 0 : (1 << 1);   /* bit 1 unused upstream; 0 = GPS on */
 #endif
 
 #ifdef ENABLE_K10
@@ -1408,6 +1407,8 @@ void SETTINGS_SaveSettings(void)
     if (gSetting_k10_ble)
         State[2] |= 0x80;
     State[2] |= (uint8_t)((gSetting_k10_aprs_pos & 3u) << 5);
+    if (!gSetting_k10_gps)
+        State[2] |= 0x10;
 #endif
 #ifdef ENABLE_FEAT_F4HWN_SET_FNT
     State[3] = gSetting_set_fnt;
