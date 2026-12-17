@@ -80,10 +80,10 @@ static __attribute__((always_inline)) inline void UI_DrawStatusBattery(uint8_t *
     UI_DrawBattery(line + x, gBatteryDisplayLevel, gLowBatteryBlink);
 
 #ifdef ENABLE_K10
-    if (true) {     /* as K1 APRS r84: always the voltage, never the percentage */
+    /* percent, in the small font like the rest of the bar (the slot is four characters wide) */
+    sprintf(str, "%u%%", MIN(BATTERY_VoltsToPercent(gBatteryVoltageAverage), 100u));
 #else
     if (gSetting_battery_text == 1) {
-#endif
         const uint16_t voltage = MIN(gBatteryVoltageAverage, 999);
         sprintf(str, "%u.%02u", voltage / 100, voltage % 100);
     } else if (gSetting_battery_text == 2) {
@@ -91,6 +91,7 @@ static __attribute__((always_inline)) inline void UI_DrawStatusBattery(uint8_t *
     } else {
         return;
     }
+#endif
 
     x -= FONT_SMALL_PITCH * strlen(str);
     UI_PrintStringSmallBufferNormal(str, line + x);
@@ -438,6 +439,12 @@ void UI_DisplayStatus()
         memset(line, 0, 36u);
         GUI_DisplaySmallestInverse(text, 2, 0, true, true, (uint8_t)(2u + n * 4u));
     }
+#endif
+
+#ifdef ENABLE_K10
+    /* dotted rule under the bar separates it from the screen below */
+    for (unsigned i = 0; i < LCD_WIDTH; i += 2)
+        line[i] |= 0x80;
 #endif
 
     // **************

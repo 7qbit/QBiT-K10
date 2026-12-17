@@ -305,13 +305,25 @@ bool K10_SW_InvalidShown(void)
     return sInvalidTicks > 0;
 }
 
+// On the LW and MW tabs digits are kHz (up to four), elsewhere MHz kkk hhh
+bool K10_SW_EntryIsKhz(void)
+{
+    return K10_SW_Band() < 2u;
+}
+
 // Tune to what was typed, missing digits count as zero
 static void apply_entry(void)
 {
     uint32_t hz = 0;
 
-    for (unsigned i = 0; i < ENTRY_DIGITS; i++)
-        hz = hz * 10u + (i < gInputBoxIndex ? gInputBox[i] : 0);
+    if (K10_SW_EntryIsKhz()) {
+        for (unsigned i = 0; i < gInputBoxIndex; i++)
+            hz = hz * 10u + gInputBox[i];
+        hz *= 1000u;
+    } else {
+        for (unsigned i = 0; i < ENTRY_DIGITS; i++)
+            hz = hz * 10u + (i < gInputBoxIndex ? gInputBox[i] : 0);
+    }
     if (!is_ssb())
         hz -= hz % 1000u;               // AM tunes in kHz
     gInputBoxIndex = 0;
@@ -326,6 +338,8 @@ static void apply_entry(void)
 // The decimal point after a single MHz digit
 static void end_of_mhz(void)
 {
+    if (K10_SW_EntryIsKhz())
+        return;
     if (gInputBoxIndex == 1) {
         gInputBox[1] = gInputBox[0];
         gInputBox[0] = 0;
@@ -335,6 +349,17 @@ static void end_of_mhz(void)
 
 static void type_digit(KEY_Code_t key)
 {
+    if (K10_SW_EntryIsKhz()) {
+        if (gInputBoxIndex >= 4u) {             // 1710 kHz is the most there is
+            gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+            return;
+        }
+        INPUTBOX_Append(key);
+        sInvalidTicks = 0;
+        gKeyInputCountdown = key_input_timeout_500ms;
+        gUpdateDisplay = true;
+        return;
+    }
     // there is nothing above 30 MHz: 4..9 and "35" start with a single MHz digit
     if (gInputBoxIndex == 0 && key >= KEY_4)
         INPUTBOX_Append(KEY_0);

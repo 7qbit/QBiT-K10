@@ -212,8 +212,16 @@ static void DisplaySW(void)
     } else if (K10_SW_InvalidShown()) {
         DrawInvalid(SIDE_W / 2u);
     } else if (gInputBoxIndex) {
-        for (unsigned i = 0; i < 8; i++)
-            text[i] = i < gInputBoxIndex ? (char)('0' + gInputBox[i]) : '-';
+        if (K10_SW_EntryIsKhz()) {          // shown as the frequency it will tune
+            unsigned khz = 0;
+
+            for (unsigned i = 0; i < gInputBoxIndex; i++)
+                khz = khz * 10u + gInputBox[i];
+            sprintf(text, "%08u", khz * 1000u);
+        } else {
+            for (unsigned i = 0; i < 8; i++)
+                text[i] = i < gInputBoxIndex ? (char)('0' + gInputBox[i]) : '-';
+        }
         DrawSWDigits(text, true);
     } else {
         sprintf(text, "%8u", (unsigned)sw->hz);

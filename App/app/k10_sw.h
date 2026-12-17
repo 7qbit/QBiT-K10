@@ -37,7 +37,8 @@ typedef struct {
 } K10_SW_State_t;
 
 const K10_SW_State_t *K10_SW_State(void);
-unsigned K10_SW_Band(void);          // tab of the tuned frequency
+unsigned K10_SW_Band(void);
+bool K10_SW_EntryIsKhz(void);        // typed digits are kHz (LW and MW tabs)          // tab of the tuned frequency
 
 bool K10_SW_IsSelected(void);        // the radio screen shows shortwave, not FM
 bool K10_SW_Choose(bool shortwave);  // remember it; false: no Si4732 on this radio
