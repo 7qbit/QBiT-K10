@@ -18,8 +18,6 @@ extensively on a real radio. Please test it too, and report bugs, problems and w
 - Arrow keys tune in the right direction
 - GNSS setting kept over restarts
 - Back to the radio after a reception
-- Smaller font on the power-on voltage screen
-- Call sign in the system information
 
 **This build can transmit.** F Lock `DEFAULT` allows 144-148 and 430-440 MHz only. Transmit power
 and spectrum have not been measured: use it only with a licence, start with a dummy load and
