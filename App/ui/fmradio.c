@@ -44,13 +44,25 @@ static void DrawHeader(const char *title, const char *detail)
     K10_Fill(0, 0, 128, 9, K10_XOR);
 }
 
+// 3 x 5 pixel font of the shortwave screen: light, so tabs and labels stay calm
+static unsigned TinyWidth(const char *text)
+{
+    const unsigned n = strlen(text);
+    return n ? n * 4u - 1u : 0;
+}
+
+static void Tiny(unsigned x, unsigned y, const char *text)
+{
+    GUI_DisplaySmallest(text, (uint8_t)x, (uint8_t)y, false, true);
+}
+
 // Tab bar across the top: `count` equal tabs, the active one inverted
 static void DrawTabs(const char *const *names, unsigned count, unsigned active)
 {
     const unsigned w = 128u / count, off = (128u - w * count) / 2u;
 
     for (unsigned i = 0; i < count; i++)
-        K10_Text(off + i * w + w / 2u - K10_TextWidth(names[i]) / 2u, 1, names[i]);
+        Tiny(off + i * w + w / 2u - TinyWidth(names[i]) / 2u, 2, names[i]);
     K10_Fill(0, 9, 128, 1, K10_SET);
     K10_Fill(off + active * w + 1u, 0, w - 2u, 9, K10_XOR);
     K10_Fill(off + active * w + 1u, 0, 1, 1, K10_CLEAR);       // round the corners
@@ -64,7 +76,7 @@ static void DrawSideColumn(const char *const *names, unsigned count, unsigned ac
     for (unsigned i = 0; i < count; i++) {
         const unsigned y = 11u + i * 11u;
 
-        K10_Text(12u - K10_TextWidth(names[i]) / 2u, y + 2u, names[i]);
+        Tiny(12u - TinyWidth(names[i]) / 2u, y + 3u, names[i]);
         if (i == active) {
             K10_Fill(0, y, SIDE_W - 2u, 10, K10_XOR);
             K10_Fill(0, y, 1, 1, K10_CLEAR);                    // round the corners
@@ -104,6 +116,16 @@ static void DrawInfo(unsigned x0, const char *left, const char *detail, const ch
     K10_Fill(x, 32, 128u - x, 9, K10_XOR);
 }
 
+// the same line of the shortwave screen in the light font
+static void DrawInfoTiny(unsigned x0, const char *left, const char *badge)
+{
+    const unsigned x = 127u - TinyWidth(badge) - 5u;
+
+    Tiny(x0, 35, left);
+    Tiny(x + 3u, 35, badge);
+    K10_Fill(x, 32, 128u - x, 9, K10_XOR);
+}
+
 // Tuning dial: 1 MHz ticks, labels every 10 MHz, dots for stored stations
 static void DrawDial(uint16_t frequency)
 {
@@ -140,8 +162,10 @@ static void DrawSWDigits(const char digits[8], bool showHz)
     const char big[] = { digits[0], digits[1], '.', digits[2], digits[3], digits[4], '\0' };
     const char hz[] = { digits[5], digits[6], digits[7], '\0' };
 
+    (void)showHz;                           // the three low digits are always shown
     UI_DisplayFrequency(big, SIDE_W + 4u, 2, false);
-    K10_Text(SIDE_W + 74u, 23, showHz ? hz : "MHz");
+    Tiny(SIDE_W + 76u, 18, "MHZ");
+    Tiny(SIDE_W + 76u, 25, hz);
 }
 
 // Signal level below the frequency; only these two lines are sent while the
@@ -155,8 +179,8 @@ static void DrawMeter(void)
         gFrameBuffer[5][x] &= 1;            // the top row belongs to the info badge
         gFrameBuffer[6][x] = 0;
     }
-    sprintf(text, "SIG %u  SNR %u", sw->rssi, sw->snr);
-    K10_Text(SIDE_W + 2u, 41, text);
+    sprintf(text, "SIG %u   SNR %u", sw->rssi, sw->snr);
+    Tiny(SIDE_W + 3u, 43, text);
     K10_Segments(SIDE_W + 2u, 49, 126u - SIDE_W, 6, sw->rssi >= 80 ? 100 : sw->rssi * 100u / 80u);
 }
 
@@ -205,7 +229,7 @@ static void DisplaySW(void)
     else
         sprintf(text, "STEP %u", sw->stepHz);
     sprintf(bandwidth, "BW %s", sw->bandwidth);
-    DrawInfo(SIDE_W + 2u, text, "", bandwidth);
+    DrawInfoTiny(SIDE_W + 3u, text, bandwidth);
     DrawMeter();
 
 #ifdef ENABLE_FEAT_F4HWN
