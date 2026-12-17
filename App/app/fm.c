@@ -637,6 +637,18 @@ void FM_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
         if (state == BUTTON_EVENT_SHORT && gFM_ScanState == FM_SCAN_OFF) {
             if (Key == KEY_3)                       // V/M
                 Key_FUNC(Key, state);
+            else if (Key == KEY_1) {                // BAND: next frequency range
+                gK10FmRange = (uint8_t)((gK10FmRange + 1u) % K10_FM_RANGES);
+                gEeprom.FM_FrequencyPlaying  = FM_WrapFrequency(gEeprom.FM_FrequencyPlaying);
+                if (gEeprom.FM_FrequencyPlaying < BK1080_GetFreqLoLimit(0) ||
+                    gEeprom.FM_FrequencyPlaying > BK1080_GetFreqHiLimit(0))
+                    gEeprom.FM_FrequencyPlaying = BK1080_GetFreqLoLimit(0);
+                gEeprom.FM_SelectedFrequency = gEeprom.FM_FrequencyPlaying;
+                FM_SetFrequency();
+                gRequestSaveFM = true;
+                gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
+                gRequestDisplayScreen = DISPLAY_FM;
+            }
         }
         return;
     }

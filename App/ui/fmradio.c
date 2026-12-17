@@ -222,7 +222,7 @@ void UI_DisplaySWMeter(void)
 static void DisplaySW(void)
 {
     static const char *const modes[K10_SW_MODES] = { "AM", "LSB", "USB", "CW" };
-    static const char *const bands[K10_SW_BANDS] = { "LW", "MW", "SW", "20m", "15m", "10m" };
+    static const char *const bands[K10_SW_BANDS] = { "LW", "MW", "SW", "40m", "20m", "15m", "10m" };
     const K10_SW_State_t *sw = K10_SW_State();
     char text[24];
 
@@ -269,7 +269,7 @@ void UI_DisplayFM(void)
     char text[16] = "";
 
     UI_DisplayClear();
-    DrawHeader("FM RADIO", "64-108");
+    DrawHeader("FM RADIO", BK1080_RangeName());
     DrawCorners(0);
 
     if (gAskToSave)

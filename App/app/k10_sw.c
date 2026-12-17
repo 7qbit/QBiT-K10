@@ -54,9 +54,11 @@ static const uint16_t kStepSsb[] = { 1, 10, 100, 500, 1000, 5000 };
 // filter codes of the chip: AM 0..6, SSB and CW 0..5
 static const char kBwAm[7][4]  = { "6k", "4k", "3k", "2k", "1k", "1.8", "2.5" };
 static const char kBwSsb[6][4] = { "1.2", "2.2", "3k", "4k", ".5k", "1k" };
-// Bands of the tab bar: LW, MW, shortwave (everything else), then 20, 15 and 10 m.
+// Tabs of the bar, each from its start up to the next one: LW to 520 kHz, MW to 1.71 MHz,
+// SW to 7 MHz, then 40 m from 7, 20 m from 14, 15 m from 21 and 10 m from 28 MHz.
 // Frequency of a tab on first use; afterwards the one it was left on.
-static const uint32_t kBandStartHz[K10_SW_BANDS] = { 153000u, 1000000u, 9650000u, 14200000u, 21200000u, 28500000u };
+static const uint32_t kBandStartHz[K10_SW_BANDS] = { 153000u, 1000000u, 6000000u, 7100000u,
+                                                     14200000u, 21200000u, 28500000u };
 static uint32_t       sBandHz[K10_SW_BANDS];
 
 // What A/B steps through; the three offsets are not saved
@@ -374,17 +376,8 @@ unsigned K10_SW_Band(void)
     load();
     const uint32_t hz = sCfg.hz;
 
-    if (hz < 520000u)
-        return 0;
-    if (hz <= 1710000u)
-        return 1;
-    if (hz >= 14000000u && hz <= 14350000u)
-        return 3;
-    if (hz >= 21000000u && hz <= 21450000u)
-        return 4;
-    if (hz >= 28000000u && hz <= 29700000u)
-        return 5;
-    return 2;
+    return hz < 520000u ? 0 : hz <= 1710000u ? 1 : hz < 7000000u ? 2 : hz < 14000000u ? 3
+         : hz < 21000000u ? 4 : hz < 28000000u ? 5 : 6;
 }
 
 // BAND: the next tab, on the frequency it was left on

@@ -281,11 +281,14 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
             uint8_t  selChn;
             uint8_t  isMrMode:1;
             uint8_t  band:2;
-            //uint8_t  space:2;
+            uint8_t  range:3;       // K10: radio screen range, erased = 7 = all
         } __attribute__((packed)) fmCfg;
         PY25Q16_ReadBuffer(0x00A020, &fmCfg, 4);
 
         gEeprom.FM_Band = fmCfg.band;
+#ifdef ENABLE_K10
+        gK10FmRange = fmCfg.range < K10_FM_RANGES ? fmCfg.range : 0;
+#endif
         //gEeprom.FM_Space = fmCfg.space;
 
         uint16_t freqLoLimit = BK1080_GetFreqLoLimit(gEeprom.FM_Band);
@@ -1077,7 +1080,7 @@ void SETTINGS_SaveFM(void)
                 uint8_t  selChn;
                 uint8_t  isMrMode:1;
                 uint8_t  band:2;
-                //uint8_t  space:2;
+                uint8_t  range:3;
             };
             uint8_t __raw[8];
         } __attribute__((packed)) fmCfg;
@@ -1087,6 +1090,9 @@ void SETTINGS_SaveFM(void)
         fmCfg.selFreq  = gEeprom.FM_SelectedFrequency;
         fmCfg.isMrMode = gEeprom.FM_IsMrMode;
         fmCfg.band     = gEeprom.FM_Band;
+#ifdef ENABLE_K10
+        fmCfg.range    = gK10FmRange;
+#endif
         // fmCfg.space    = gEeprom.FM_Space;
         // 0E88
         PY25Q16_WriteBuffer(0x00A020, fmCfg.__raw, 8, false);

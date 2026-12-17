@@ -29,6 +29,11 @@ void BK1080_Init(uint16_t Frequency, uint8_t band/*, uint8_t space*/);
 uint16_t BK1080_ReadRegister(BK1080_Register_t Register);
 void BK1080_WriteRegister(BK1080_Register_t Register, uint16_t Value);
 void BK1080_Mute(bool Mute);
+#ifdef ENABLE_K10
+#define K10_FM_RANGES 5                 // 64-108, 87.5-108, 76-108, 76-90, 64-76
+extern uint8_t gK10FmRange;
+const char *BK1080_RangeName(void);
+#endif
 uint16_t BK1080_GetFreqLoLimit(uint8_t band);
 uint16_t BK1080_GetFreqHiLimit(uint8_t band);
 void BK1080_SetFrequency(uint16_t frequency, uint8_t band/*, uint8_t space*/);

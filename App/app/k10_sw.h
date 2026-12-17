@@ -26,7 +26,7 @@
 enum { K10_SW_AM, K10_SW_LSB, K10_SW_USB, K10_SW_CW, K10_SW_MODES };
 
 #define K10_SW_PARAMS 5
-#define K10_SW_BANDS 6      // LW, MW, SW, 20 m, 15 m, 10 m
+#define K10_SW_BANDS 7      // LW, MW, SW, 40 m, 20 m, 15 m, 10 m
 
 typedef struct {
     uint32_t hz;

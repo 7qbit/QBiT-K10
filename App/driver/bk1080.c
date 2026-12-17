@@ -132,11 +132,24 @@ void BK1080_GetFrequencyDeviation(uint16_t Frequency)
     BK1080_FrequencyDeviation = BK1080_ReadRegister(BK1080_REG_07) / 16;
 }
 
+#if defined(ENABLE_K10) && defined(ENABLE_FMRADIO_EMBEDDED)
+// Range of the radio screen, stepped with the BAND key; the chip band follows the frequency
+uint8_t gK10FmRange;
+static const uint16_t kRangeLo[K10_FM_RANGES] = { 640, 875, 760, 760, 640 };
+static const uint16_t kRangeHi[K10_FM_RANGES] = { 1080, 1080, 1080, 900, 760 };
+
+const char *BK1080_RangeName(void)
+{
+    static const char *const names[K10_FM_RANGES] = { "64-108", "87.5-108", "76-108", "76-90", "64-76" };
+    return names[gK10FmRange % K10_FM_RANGES];
+}
+#endif
+
 uint16_t BK1080_GetFreqLoLimit(uint8_t band)
 {
 #if defined(ENABLE_K10) && defined(ENABLE_FMRADIO_EMBEDDED)
-    (void)band;                         // one range for the user
-    return 640;
+    (void)band;
+    return kRangeLo[gK10FmRange % K10_FM_RANGES];
 #else
     return kChipLow[band % 4];
 #endif
@@ -146,7 +159,7 @@ uint16_t BK1080_GetFreqHiLimit(uint8_t band)
 {
 #if defined(ENABLE_K10) && defined(ENABLE_FMRADIO_EMBEDDED)
     (void)band;
-    return 1080;
+    return kRangeHi[gK10FmRange % K10_FM_RANGES];
 #else
     static const uint16_t lim[] = {1080, 1080, 900, 760};
     return lim[band % 4];
