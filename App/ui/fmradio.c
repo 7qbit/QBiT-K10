@@ -159,31 +159,6 @@ static void DrawSWDigits(const char digits[8])
     Tiny(SIDE_W + 78u, 25, hz);
 }
 
-// A typed frequency, from the left, exactly as typed: "531" kHz or "14.200" MHz
-static void DrawSWEntry(void)
-{
-    const int point = K10_SW_EntryPoint();
-    char big[10], small[4] = "";
-    unsigned n = 0;
-
-    for (unsigned i = 0; i < gInputBoxIndex; i++) {
-        if ((int)i == point)
-            big[n++] = '.';
-        if (point >= 0 && (int)i >= point + 3) {
-            small[i - (unsigned)point - 3u] = (char)('0' + gInputBox[i]);
-            small[i - (unsigned)point - 2u] = '\0';
-        } else {
-            big[n++] = (char)('0' + gInputBox[i]);
-        }
-    }
-    if (point == (int)gInputBoxIndex)
-        big[n++] = '.';
-    big[n] = '\0';
-    UI_DisplayFrequency(big, SIDE_W + 6u, 2, false);
-    Tiny(SIDE_W + 78u, 18, point < 0 ? "KHZ" : "MHZ");
-    Tiny(SIDE_W + 78u, 25, small);
-}
-
 // The five settings of A/B: the chosen one inverted, its value below each name
 static void DrawParamValues(void)
 {
@@ -260,8 +235,10 @@ static void DisplaySW(void)
         K10_TextBold(SIDE_W + 18u, 20, "LOADING...");
     } else if (K10_SW_InvalidShown()) {
         DrawInvalid(SIDE_W / 2u);
-    } else if (gInputBoxIndex) {
-        DrawSWEntry();
+    } else if (gInputBoxIndex) {            // typed so far, from the left; the Hz digits small
+        for (unsigned i = 0; i < 8; i++)
+            text[i] = i < gInputBoxIndex ? (char)('0' + gInputBox[i]) : '-';
+        DrawSWDigits(text);
     } else {
         sprintf(text, "%8u", (unsigned)sw->hz);
         if (text[2] == ' ')
