@@ -349,9 +349,11 @@ static void SCANNER_Key_UP_DOWN(bool bKeyPressed, bool bKeyHeld, int8_t Directio
         gBeepToPlay    = BEEP_1KHZ_60MS_OPTIONAL;
     }
 
+#ifndef ENABLE_K10
     if (!gEeprom.SET_NAV) {
         Direction = -Direction;
     }
+#endif
 
     if (gScannerSaveState == SCAN_SAVE_CHAN_SEL) {
         gScanChannel          = NUMBER_AddWithWraparound(gScanChannel, Direction, 0, MR_CHANNEL_LAST);

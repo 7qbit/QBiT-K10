@@ -441,12 +441,6 @@ void UI_DisplayStatus()
     }
 #endif
 
-#ifdef ENABLE_K10
-    /* dotted rule under the bar separates it from the screen below */
-    for (unsigned i = 0; i < LCD_WIDTH; i += 2)
-        line[i] |= 0x80;
-#endif
-
     // **************
 
     ST7565_BlitStatusLine();

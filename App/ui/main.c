@@ -85,9 +85,13 @@ center_line_t center_line = CENTER_LINE_NONE;
      * watch; lines 4-6 carry the last APRS station and the date / time */
     #define MAIN_CENTER_LN(mo, dw)  (dw)
     #define MO_APRS                 true
+    /* single watch: the small status strip (power, offset, bandwidth, squelch)
+     * sits low, above the date line; the analog S-meter takes the room above it */
+    #define MAIN_STRIP_Y(line)      40
 #else
     #define MAIN_CENTER_LN(mo, dw)  (isMainOnly() ? (mo) : (dw))
     #define MO_APRS                 false
+    #define MAIN_STRIP_Y(line)      ((line) == 0 ? 17 : 49)
 #endif
 #endif
 
@@ -990,6 +994,106 @@ void UI_DisplayAudioScope(void)
 #endif
 #endif  // ENABLE_FEAT_F4HWN_AUDIO_SCOPE || ENABLE_FEAT_F4HWN_OVERLAY_APPS
 
+#ifdef ENABLE_K10
+/* ---- analog S-meter of the single watch screen --------------------------
+ * A flat arc (an ellipse, 100 x 34 px) with the S-units 1..9 and +20 / +40,
+ * a needle and the numbers below. Drawn in y 17..37; the status strip starts
+ * at y 40. Scale: S1 = -141 dBm .. S9 = -93 dBm .. +40 = -53 dBm. */
+#define AM_CX    64
+#define AM_CY    36
+#define AM_RX    50
+#define AM_RY    17
+#define AM_SPAN  68          /* degrees to each side of the vertical */
+
+static int am_sin1000(int deg)      /* 0..90 degrees, steps of 5 */
+{
+    static const int16_t t[19] = { 0, 87, 174, 259, 342, 423, 500, 574, 643, 707, 766,
+                                   819, 866, 906, 940, 966, 985, 996, 1000 };
+    const int i = deg / 5, r = deg % 5;
+    return i >= 18 ? 1000 : t[i] + (t[i + 1] - t[i]) * r / 5;
+}
+
+/* point at scale (per mille of the arc) f and radius factor k (per mille) */
+static void am_point(int f, int k, int *x, int *y)
+{
+    const int deg = -AM_SPAN + 2 * AM_SPAN * f / 1000;          /* -68 .. +68 */
+    const int a = deg < 0 ? -deg : deg;
+    const int s = am_sin1000(a) * (deg < 0 ? -1 : 1);
+    const int c = am_sin1000(90 - a);
+
+    *x = AM_CX + AM_RX * k / 1000 * s / 1000;
+    *y = AM_CY - AM_RY * k / 1000 * c / 1000;
+}
+
+static void am_line(int x0, int y0, int x1, int y1)
+{
+    const int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y0 - y1 : y1 - y0;
+    const int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy;
+
+    for (;;) {
+        K10_Pixel((unsigned)x0, (unsigned)y0, K10_SET);
+        if (x0 == x1 && y0 == y1)
+            break;
+        const int e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x0 += sx; }
+        if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+}
+
+static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9)
+{
+    static const struct { uint16_t f; const char *label; } ticks[] = {
+        { 0, "1" }, { 136, "3" }, { 273, "5" }, { 409, "7" }, { 545, "9" },
+        { 773, "+20" }, { 1000, "+40" },
+    };
+    char text[8];
+    int x0, y0, x1, y1;
+
+    K10_Fill(0, 17, 128, 21, K10_CLEAR);
+
+    /* the arc; the part above S9 is drawn double */
+    am_point(0, 1000, &x0, &y0);
+    for (int f = 20; f <= 1000; f += 20) {
+        am_point(f, 1000, &x1, &y1);
+        am_line(x0, y0, x1, y1);
+        if (f > 545) {
+            int xa, ya, xb, yb;
+            am_point(f - 20, 930, &xa, &ya);
+            am_point(f, 930, &xb, &yb);
+            am_line(xa, ya, xb, yb);
+        }
+        x0 = x1;
+        y0 = y1;
+    }
+    for (unsigned i = 0; i < sizeof(ticks) / sizeof(ticks[0]); i++) {
+        const bool major = i == 0 || i == 4 || i >= 5;
+        am_point(ticks[i].f, 1000, &x0, &y0);
+        am_point(ticks[i].f, major ? 760 : 840, &x1, &y1);
+        am_line(x0, y0, x1, y1);
+        am_point(ticks[i].f, 560, &x0, &y0);
+        const int w = (int)strlen(ticks[i].label) * 4 - 1;
+        GUI_DisplaySmallest(ticks[i].label, (uint8_t)(x0 - w / 2), (uint8_t)(y0 - 2), false, true);
+    }
+
+    /* needle */
+    int level = dBm < -141 ? -141 : dBm > -53 ? -53 : dBm;
+    am_point((level + 141) * 1000 / 88, 880, &x1, &y1);
+    am_line(AM_CX, 37, x1, y1);
+    am_line(AM_CX + 1, 37, x1 + 1, y1);
+
+    /* name and numbers */
+    GUI_DisplaySmallest("S-METER", 2, 18, false, true);
+    sprintf(text, "%d", dBm);
+    K10_Text(2, 30, text);
+    if (overS9)
+        sprintf(text, "+%u", overS9);
+    else
+        sprintf(text, "S%u", sLevel);
+    K10_Text(127u - K10_TextWidth(text), 30, text);
+}
+#endif
+
 void DisplayRSSIBar(const bool now)
 {
 #if defined(ENABLE_RSSI_BAR)
@@ -1127,6 +1231,18 @@ void DisplayRSSIBar(const bool now)
     uint8_t overS9Bars = MIN(overS9dBm/10, 4);
 #endif
 
+#ifdef ENABLE_K10
+    if (isMainOnly()) {
+        UI_MAIN_DrawAnalogMeter(display_rssi_dBm, s_level, overS9Bars ? overS9dBm : 0);
+        if (now) {
+            ST7565_BlitLine(2);
+            ST7565_BlitLine(3);
+            ST7565_BlitLine(4);
+        }
+        return;
+    }
+#endif
+
 #ifdef ENABLE_FEAT_F4HWN
     if (gSetting_set_gui)
     {
@@ -1260,16 +1376,8 @@ void UI_MAIN_TimeSlice10ms(void)
 static bool aprs_lines_on;
 static void UI_MAIN_DrawAprsLines(bool now)
 {
-    char call[12], dist[12], t[16];
-    memset(gFrameBuffer[4], 0, 2u * LCD_WIDTH);
-    for (uint8_t k = 0; k < 2; k++) {            /* last stations heard with a position */
-        if (!K10_APRS_LastRow(k, call, dist))
-            break;
-        (k ? UI_PrintStringSmallNormal : UI_PrintStringSmallBold)(call, 2, 0, (uint8_t)(4 + k));
-        const uint8_t n = (uint8_t)strlen(dist);
-        if (n)
-            UI_PrintStringSmallNormal(dist, (uint8_t)(LCD_WIDTH - n * FONT_SMALL_PITCH), 0, (uint8_t)(4 + k));
-    }
+    char t[16];
+    /* the two APRS station rows gave way to the status strip and the S-meter */
 #ifdef ENABLE_SCAN_RANGES
     const bool time_ln = !gScanRangeStart;       /* scan range: line 6 holds its sub-tone */
 #else
@@ -1285,8 +1393,6 @@ static void UI_MAIN_DrawAprsLines(bool now)
     }
     aprs_lines_on = true;
     if (now) {
-        ST7565_BlitLine(4);
-        ST7565_BlitLine(5);
         if (time_ln) ST7565_BlitLine(6);
     }
 }
@@ -2444,14 +2550,14 @@ void UI_DisplayMain(void)
         else
         {
             if ((s != NULL) && (s[0] != '\0')) {
-                GUI_DisplaySmallest(s, 58, line == 0 ? 17 : 49, false, true);
+                GUI_DisplaySmallest(s, 58, MAIN_STRIP_Y(line), false, true);
             }
 
             if ((t != NULL) && (t[0] != '\0')) {
-                GUI_DisplaySmallest(t, 3, line == 0 ? 17 : 49, false, true);
+                GUI_DisplaySmallest(t, 3, MAIN_STRIP_Y(line), false, true);
             }
 
-            GUI_DisplaySmallest(String, 68 + shift, line == 0 ? 17 : 49, false, true);
+            GUI_DisplaySmallest(String, 68 + shift, MAIN_STRIP_Y(line), false, true);
         }
 #else
         UI_PrintStringSmallNormal(s, LCD_WIDTH + 24, 0, line + 1);
@@ -2484,7 +2590,7 @@ void UI_DisplayMain(void)
             else
             {
                 const char pwr_long[][5] = {"LOW", "MID", "HIGH"};
-                GUI_DisplaySmallest(pwr_long[currentPower], 24, line == 0 ? 17 : 49, false, true);
+                GUI_DisplaySmallest(pwr_long[currentPower], 24, MAIN_STRIP_Y(line), false, true);
             }
 #else
             if(currentPower == OUTPUT_POWER_USER)
@@ -2510,7 +2616,7 @@ void UI_DisplayMain(void)
             else
             {
                 const char pwr_long[][5] = {"LOW1", "LOW2", "LOW3", "LOW4", "LOW5", "MID", "HIGH"};
-                GUI_DisplaySmallest(pwr_long[currentPower], 24, line == 0 ? 17 : 49, false, true);
+                GUI_DisplaySmallest(pwr_long[currentPower], 24, MAIN_STRIP_Y(line), false, true);
             }
 #endif
             if(userPower == true)
@@ -2547,7 +2653,7 @@ void UI_DisplayMain(void)
         {
             #ifdef ENABLE_FEAT_F4HWN_RESCUE_OPS
             if(i == 3)
-                GUI_DisplaySmallest(dir_list[i], 43, line == 0 ? 17 : 49, false, true);
+                GUI_DisplaySmallest(dir_list[i], 43, MAIN_STRIP_Y(line), false, true);
             else
             {
             #endif
@@ -2571,7 +2677,7 @@ void UI_DisplayMain(void)
             }
             else
             {
-                GUI_DisplaySmallest("R", 51, line == 0 ? 17 : 49, false, true);
+                GUI_DisplaySmallest("R", 51, MAIN_STRIP_Y(line), false, true);
             }
         }
 #else
@@ -2597,7 +2703,7 @@ void UI_DisplayMain(void)
             else
             {
                 const char *bandWidthNames[] = {"WIDE", "NAR", "NAR+"};
-                GUI_DisplaySmallest(bandWidthNames[displayBandwidth + narrower], 91, line == 0 ? 17 : 49, false, true);
+                GUI_DisplaySmallest(bandWidthNames[displayBandwidth + narrower], 91, MAIN_STRIP_Y(line), false, true);
             }
         #else
             if (gSetting_set_gui)
@@ -2608,7 +2714,7 @@ void UI_DisplayMain(void)
             else
             {
                 const char *bandWidthNames[] = {"WIDE", "NAR"};
-                GUI_DisplaySmallest(bandWidthNames[displayBandwidth], 91, line == 0 ? 17 : 49, false, true);
+                GUI_DisplaySmallest(bandWidthNames[displayBandwidth], 91, MAIN_STRIP_Y(line), false, true);
             }
         #endif
 #else
@@ -2651,7 +2757,7 @@ void UI_DisplayMain(void)
                 {
                     sprintf(String, "SQL%d", gEeprom.SQUELCH_LEVEL);
                 }
-                GUI_DisplaySmallest(String, 110, line == 0 ? 17 : 49, false, true);
+                GUI_DisplaySmallest(String, 110, MAIN_STRIP_Y(line), false, true);
             }
         }
         */
@@ -2665,7 +2771,7 @@ void UI_DisplayMain(void)
            if (gSetting_set_gui) {
                 UI_PrintStringSmallNormal(String, LCD_WIDTH + 98, 0, line + 1);
            } else {
-                GUI_DisplaySmallest(String, 110, line == 0 ? 17 : 49, false, true);
+                GUI_DisplaySmallest(String, 110, MAIN_STRIP_Y(line), false, true);
            }
         }
 #endif

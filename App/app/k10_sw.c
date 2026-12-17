@@ -24,6 +24,7 @@
 #include "driver/bk4819.h"
 #include "driver/py25q16.h"
 #include "driver/si4732.h"
+#include "external/printf/printf.h"
 #include "misc.h"
 #include "ui/fmradio.h"
 #include "ui/inputbox.h"
@@ -58,6 +59,14 @@ static const char kBwSsb[6][4] = { "1.2", "2.2", "3k", "4k", ".5k", "1k" };
 static const uint32_t kBandStartHz[K10_SW_BANDS] = { 153000u, 1000000u, 9650000u, 14200000u, 21200000u, 28500000u };
 static uint32_t       sBandHz[K10_SW_BANDS];
 
+// What A/B steps through; the three offsets are not saved
+enum { P_BW, P_STEP, P_BFO, P_SHIFT, P_RIT, P_COUNT };
+#define PARAM_TICKS 20u                 // back to the frequency after 10 s
+
+static int8_t         sParam = -1;      // selected parameter, -1: the arrows tune
+static uint8_t        sParamTicks;
+static int16_t        sBfo, sRit;       // Hz, SSB and CW only; RIT is cleared by any retune
+static int16_t        sShift;           // kHz, tuning offset of the whole receiver
 static sw_record_t    sCfg;
 static bool           sLoaded;
 static bool           sRecall;         // next mode press goes back to lastSsb
@@ -130,7 +139,15 @@ static void set_bandwidth(void)
 static void tune(void)
 {
     // CW is received as USB, tuned low so that the carrier becomes a tone
-    const uint32_t hz = sCfg.hz - (sCfg.mode == K10_SW_CW ? CW_PITCH_HZ : 0u);
+    int32_t offset = (int32_t)sShift * 1000;
+    if (is_ssb())
+        offset += sBfo + sRit - (sCfg.mode == K10_SW_CW ? (int32_t)CW_PITCH_HZ : 0);
+    int32_t wanted = (int32_t)sCfg.hz + offset;
+    if (wanted < (int32_t)SW_MIN_HZ)
+        wanted = SW_MIN_HZ;
+    else if (wanted > (int32_t)SW_MAX_HZ)
+        wanted = SW_MAX_HZ;
+    const uint32_t hz = (uint32_t)wanted;
     const uint16_t khz = (uint16_t)((hz + (is_ssb() ? 500u : 0u)) / 1000u);
     uint8_t cmd[6] = { 0x40, 0x01, (uint8_t)(khz >> 8), (uint8_t)khz, 0, 0 };
 
@@ -239,8 +256,95 @@ bool K10_SW_Select(bool shortwave)
 static void retune(uint32_t hz)
 {
     sCfg.hz = hz;
+    sRit = 0;
     if (sChip != CHIP_OFF)
         tune();
+    changed();
+}
+
+static int16_t clamp16(int32_t v, int16_t lo, int16_t hi)
+{
+    return (int16_t)(v < lo ? lo : v > hi ? hi : v);
+}
+
+// Value of parameter i for the screen
+void K10_SW_ParamText(unsigned i, char *out)
+{
+    load();
+    switch (i) {
+    case P_BW:
+        strcpy(out, is_ssb() ? kBwSsb[sCfg.bwSsb] : kBwAm[sCfg.bwAm]);
+        break;
+    case P_STEP: {
+        const unsigned hz = is_ssb() ? kStepSsb[sCfg.stepSsb] : kStepAm[sCfg.stepAm];
+        if (hz >= 1000u)
+            sprintf(out, "%uk", hz / 1000u);
+        else
+            sprintf(out, "%u", hz);
+        break;
+    }
+    case P_BFO:
+    case P_RIT: {
+        const int v = i == P_BFO ? sBfo : sRit;
+        if (!is_ssb())
+            strcpy(out, "--");
+        else if (v)
+            sprintf(out, "%+d", v);
+        else
+            strcpy(out, "0");
+        break;
+    }
+    default:
+        if (sShift)
+            sprintf(out, "%+dk", sShift);
+        else
+            strcpy(out, "0");
+        break;
+    }
+}
+
+int K10_SW_Param(void)
+{
+    return sParam;
+}
+
+static void param_change(int direction)
+{
+    const int boost = sRepeats > 8 ? 10 : 1;
+
+    switch (sParam) {
+    case P_BW:
+        if (is_ssb())
+            sCfg.bwSsb = (uint8_t)((sCfg.bwSsb + ARRAY_SIZE(kBwSsb) + direction) % ARRAY_SIZE(kBwSsb));
+        else
+            sCfg.bwAm = (uint8_t)((sCfg.bwAm + ARRAY_SIZE(kBwAm) + direction) % ARRAY_SIZE(kBwAm));
+        set_bandwidth();
+        break;
+    case P_STEP:
+        if (is_ssb())
+            sCfg.stepSsb = (uint8_t)((sCfg.stepSsb + ARRAY_SIZE(kStepSsb) + direction) % ARRAY_SIZE(kStepSsb));
+        else
+            sCfg.stepAm = (uint8_t)((sCfg.stepAm + ARRAY_SIZE(kStepAm) + direction) % ARRAY_SIZE(kStepAm));
+        break;
+    case P_BFO:
+    case P_RIT:
+        if (!is_ssb()) {
+            gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;     // AM has no beat oscillator
+            return;
+        }
+        if (sParam == P_BFO)
+            sBfo = clamp16(sBfo + direction * 10 * boost, -2000, 2000);
+        else
+            sRit = clamp16(sRit + direction * 10 * boost, -2000, 2000);
+        if (sChip != CHIP_OFF)
+            tune();
+        break;
+    default:
+        sShift = clamp16(sShift + direction * boost, -99, 99);
+        if (sChip != CHIP_OFF)
+            tune();
+        break;
+    }
     changed();
 }
 
@@ -305,10 +409,12 @@ bool K10_SW_InvalidShown(void)
     return sInvalidTicks > 0;
 }
 
-// On the LW and MW tabs digits are kHz (up to four), elsewhere MHz kkk hhh
+// A first typed 0 makes the entry kHz ("0531" = 531 kHz); otherwise it is MM kkk hhh
+static bool sKhzEntry;
+
 bool K10_SW_EntryIsKhz(void)
 {
-    return K10_SW_Band() < 2u;
+    return sKhzEntry && gInputBoxIndex > 0;
 }
 
 // Tune to what was typed, missing digits count as zero
@@ -317,6 +423,7 @@ static void apply_entry(void)
     uint32_t hz = 0;
 
     if (K10_SW_EntryIsKhz()) {
+        sKhzEntry = false;
         for (unsigned i = 0; i < gInputBoxIndex; i++)
             hz = hz * 10u + gInputBox[i];
         hz *= 1000u;
@@ -338,7 +445,7 @@ static void apply_entry(void)
 // The decimal point after a single MHz digit
 static void end_of_mhz(void)
 {
-    if (K10_SW_EntryIsKhz())
+    if (sKhzEntry)
         return;
     if (gInputBoxIndex == 1) {
         gInputBox[1] = gInputBox[0];
@@ -349,8 +456,11 @@ static void end_of_mhz(void)
 
 static void type_digit(KEY_Code_t key)
 {
-    if (K10_SW_EntryIsKhz()) {
-        if (gInputBoxIndex >= 4u) {             // 1710 kHz is the most there is
+    sParam = -1;
+    if (gInputBoxIndex == 0)
+        sKhzEntry = key == KEY_0;
+    if (sKhzEntry) {
+        if (gInputBoxIndex >= 6u) {             // 0 and up to 30000 kHz
             gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
             return;
         }
@@ -387,12 +497,10 @@ static void extra_key(KEY_Code_t key)
         configure();
         changed();
     } else if (key == KEY_2) {
-        if (is_ssb())
-            sCfg.bwSsb = (uint8_t)((sCfg.bwSsb + 1u) % ARRAY_SIZE(kBwSsb));
-        else
-            sCfg.bwAm = (uint8_t)((sCfg.bwAm + 1u) % ARRAY_SIZE(kBwAm));
-        set_bandwidth();
-        changed();
+        sParam = sParam < 0 ? P_BW : (int8_t)((sParam + 1) % P_COUNT);
+        sParamTicks = PARAM_TICKS;
+        gInputBoxIndex = 0;
+        gUpdateDisplay = true;
     } else if (key == KEY_1) {
         next_band();
     }
@@ -400,6 +508,8 @@ static void extra_key(KEY_Code_t key)
 
 void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey)
 {
+    if (sParam >= 0)
+        sParamTicks = PARAM_TICKS;
     if (key == KEY_PTT) {
         GENERIC_Key_PTT(pressed);
         return;
@@ -408,7 +518,10 @@ void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey)
         if (pressed) {                  // repeats while held
             sRepeats = held ? sRepeats + (sRepeats < 255) : 0;
             gInputBoxIndex = 0;
-            step(key == KEY_UP ? 1 : -1);
+            if (sParam >= 0)
+                param_change(key == KEY_UP ? 1 : -1);
+            else
+                step(key == KEY_UP ? 1 : -1);
         }
         return;
     }
@@ -447,6 +560,9 @@ void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey)
         if (gInputBoxIndex) {
             gInputBoxIndex = 0;         // drop the whole entry
             gUpdateDisplay = true;
+        } else if (sParam >= 0) {
+            sParam = -1;                // back to the frequency
+            gUpdateDisplay = true;
         } else {
             ACTION_FM();                // leave the radio
         }
@@ -470,6 +586,10 @@ void K10_SW_Update500ms(void)
         K10_SW_Save();
     if (sInvalidTicks && --sInvalidTicks == 0)
         gUpdateDisplay = true;
+    if (sParam >= 0 && sParamTicks && --sParamTicks == 0) {
+        sParam = -1;
+        gUpdateDisplay = true;
+    }
 
     if (sChip != CHIP_OFF && gScreenToDisplay == DISPLAY_FM) {
         static const uint8_t rsqAm[2] = { 0x43, 0x01 };

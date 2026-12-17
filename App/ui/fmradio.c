@@ -56,39 +56,41 @@ static void Tiny(unsigned x, unsigned y, const char *text)
     GUI_DisplaySmallest(text, (uint8_t)x, (uint8_t)y, false, true);
 }
 
+// Inverted pill exactly around a tiny text of `chars` characters at x, y (text rows y..y+4)
+static void Pill(unsigned x, unsigned y, unsigned width)
+{
+    K10_Fill(x - 2u, y - 1u, width + 4u, 7, K10_XOR);
+}
+
 // Tab bar across the top: `count` equal tabs, the active one inverted
 static void DrawTabs(const char *const *names, unsigned count, unsigned active)
 {
     const unsigned w = 128u / count, off = (128u - w * count) / 2u;
 
-    for (unsigned i = 0; i < count; i++)
-        Tiny(off + i * w + w / 2u - TinyWidth(names[i]) / 2u, 2, names[i]);
+    for (unsigned i = 0; i < count; i++) {
+        const unsigned tw = TinyWidth(names[i]), x = off + i * w + w / 2u - tw / 2u;
+
+        Tiny(x, 2, names[i]);
+        if (i == active)
+            Pill(x, 2, tw);
+    }
     K10_Fill(0, 9, 128, 1, K10_SET);
-    K10_Fill(off + active * w + 1u, 0, w - 2u, 9, K10_XOR);
-    K10_Fill(off + active * w + 1u, 0, 1, 1, K10_CLEAR);       // round the corners
-    K10_Fill(off + active * w + w - 2u, 0, 1, 1, K10_CLEAR);
 }
 
 // Column on the left, one entry per line, the active one inverted
-#define SIDE_W 24u          // column and its dividing line
+#define SIDE_W 18u          // column and its dividing line
 static void DrawSideColumn(const char *const *names, unsigned count, unsigned active)
 {
     for (unsigned i = 0; i < count; i++) {
-        const unsigned y = 11u + i * 11u;
+        const unsigned y = 14u + i * 11u, tw = TinyWidth(names[i]), x = (SIDE_W - 1u) / 2u - tw / 2u;
 
-        Tiny(12u - TinyWidth(names[i]) / 2u, y + 3u, names[i]);
-        if (i == active) {
-            K10_Fill(0, y, SIDE_W - 2u, 10, K10_XOR);
-            K10_Fill(0, y, 1, 1, K10_CLEAR);                    // round the corners
-            K10_Fill(SIDE_W - 3u, y, 1, 1, K10_CLEAR);
-            K10_Fill(0, y + 9u, 1, 1, K10_CLEAR);
-            K10_Fill(SIDE_W - 3u, y + 9u, 1, 1, K10_CLEAR);
-        }
+        Tiny(x, y, names[i]);
+        if (i == active)
+            Pill(x, y, tw);
     }
     K10_Fill(SIDE_W - 1u, 11, 1, 45, K10_SET);
 }
 
-// dx moves the message when the left of the screen is taken by the side column
 static void DrawInvalid(unsigned dx)
 {
     K10_TextBold(43u + dx, 20, "INVALID");
@@ -113,16 +115,6 @@ static void DrawInfo(unsigned x0, const char *left, const char *detail, const ch
     K10_Text(x0, 33, left);
     K10_Text(x - 4u - K10_TextWidth(detail), 33, detail);
     K10_Text(x + 2u, 33, badge);
-    K10_Fill(x, 32, 128u - x, 9, K10_XOR);
-}
-
-// the same line of the shortwave screen in the light font
-static void DrawInfoTiny(unsigned x0, const char *left, const char *badge)
-{
-    const unsigned x = 127u - TinyWidth(badge) - 5u;
-
-    Tiny(x0, 35, left);
-    Tiny(x + 3u, 35, badge);
     K10_Fill(x, 32, 128u - x, 9, K10_XOR);
 }
 
@@ -157,31 +149,74 @@ static void DrawDial(uint16_t frequency)
 }
 
 // "MM.kkk" in big digits, the Hz beside it in the small font
-static void DrawSWDigits(const char digits[8], bool showHz)
+static void DrawSWDigits(const char digits[8])
 {
     const char big[] = { digits[0], digits[1], '.', digits[2], digits[3], digits[4], '\0' };
     const char hz[] = { digits[5], digits[6], digits[7], '\0' };
 
-    (void)showHz;                           // the three low digits are always shown
-    UI_DisplayFrequency(big, SIDE_W + 4u, 2, false);
-    Tiny(SIDE_W + 76u, 18, "MHZ");
-    Tiny(SIDE_W + 76u, 25, hz);
+    UI_DisplayFrequency(big, SIDE_W + 6u, 2, false);
+    Tiny(SIDE_W + 78u, 18, "MHZ");
+    Tiny(SIDE_W + 78u, 25, hz);
 }
 
-// Signal level below the frequency; only these two lines are sent while the
-// receiver plays, a whole screen is heard as a flutter
+// A kHz entry (it began with 0): the digits after the 0, from the left
+static void DrawSWKhzEntry(void)
+{
+    char big[8] = "-----";
+
+    for (unsigned i = 1; i < gInputBoxIndex && i < 6; i++)
+        big[i - 1u] = (char)('0' + gInputBox[i]);
+    UI_DisplayFrequency(big, SIDE_W + 6u, 2, false);
+    Tiny(SIDE_W + 78u, 25, "KHZ");
+}
+
+// The five settings of A/B: the chosen one inverted, its value below each name
+static void DrawParamValues(void)
+{
+    static const char *const names[K10_SW_PARAMS] = { "BW", "STEP", "BFO", "SHIFT", "RIT" };
+    unsigned x = SIDE_W + 3u;
+
+    for (unsigned i = 0; i < K10_SW_PARAMS; i++) {
+        char value[10];
+        const unsigned tw = TinyWidth(names[i]);
+
+        K10_SW_ParamText(i, value);
+        Tiny(x + tw / 2u - TinyWidth(value) / 2u, 41, value);
+        x += tw + 8u;
+    }
+}
+
+static void DrawParamNames(void)
+{
+    static const char *const names[K10_SW_PARAMS] = { "BW", "STEP", "BFO", "SHIFT", "RIT" };
+    unsigned x = SIDE_W + 3u;
+
+    for (unsigned i = 0; i < K10_SW_PARAMS; i++) {
+        const unsigned tw = TinyWidth(names[i]);
+
+        Tiny(x, 33, names[i]);
+        if ((int)i == K10_SW_Param())
+            Pill(x, 33, tw);
+        x += tw + 8u;
+    }
+}
+
+// Values and signal level below the names; only these two lines are sent while
+// the receiver plays, a whole screen is heard as a flutter
 static void DrawMeter(void)
 {
     const K10_SW_State_t *sw = K10_SW_State();
-    char text[24];
+    char text[16];
 
     for (unsigned x = SIDE_W; x < 128; x++) {
-        gFrameBuffer[5][x] &= 1;            // the top row belongs to the info badge
+        gFrameBuffer[5][x] = 0;
         gFrameBuffer[6][x] = 0;
     }
-    sprintf(text, "SIG %u   SNR %u", sw->rssi, sw->snr);
-    Tiny(SIDE_W + 3u, 43, text);
-    K10_Segments(SIDE_W + 2u, 49, 126u - SIDE_W, 6, sw->rssi >= 80 ? 100 : sw->rssi * 100u / 80u);
+    DrawParamValues();
+    K10_Dots(SIDE_W + 3u, 47, 103, false);
+    sprintf(text, "S%u N%u", sw->rssi, sw->snr);
+    Tiny(SIDE_W + 80u, 50, text);
+    K10_Segments(SIDE_W + 3u, 49, 74, 6, sw->rssi >= 80 ? 100 : sw->rssi * 100u / 80u);
 }
 
 void UI_DisplaySWMeter(void)
@@ -200,7 +235,7 @@ static void DisplaySW(void)
     static const char *const modes[K10_SW_MODES] = { "AM", "LSB", "USB", "CW" };
     static const char *const bands[K10_SW_BANDS] = { "LW", "MW", "SW", "20m", "15m", "10m" };
     const K10_SW_State_t *sw = K10_SW_State();
-    char text[24], bandwidth[12];
+    char text[24];
 
     UI_DisplayClear();
     DrawTabs(bands, K10_SW_BANDS, K10_SW_Band());
@@ -208,36 +243,25 @@ static void DisplaySW(void)
     DrawCorners(SIDE_W + 1u);
 
     if (sw->loading) {
-        K10_TextBold(SIDE_W + 22u, 20, "LOADING...");
+        K10_TextBold(SIDE_W + 18u, 20, "LOADING...");
     } else if (K10_SW_InvalidShown()) {
         DrawInvalid(SIDE_W / 2u);
+    } else if (gInputBoxIndex && K10_SW_EntryIsKhz()) {
+        DrawSWKhzEntry();
     } else if (gInputBoxIndex) {
-        if (K10_SW_EntryIsKhz()) {          // shown as the frequency it will tune
-            unsigned khz = 0;
-
-            for (unsigned i = 0; i < gInputBoxIndex; i++)
-                khz = khz * 10u + gInputBox[i];
-            sprintf(text, "%08u", khz * 1000u);
-        } else {
-            for (unsigned i = 0; i < 8; i++)
-                text[i] = i < gInputBoxIndex ? (char)('0' + gInputBox[i]) : '-';
-        }
-        DrawSWDigits(text, true);
+        for (unsigned i = 0; i < 8; i++)
+            text[i] = i < gInputBoxIndex ? (char)('0' + gInputBox[i]) : '-';
+        DrawSWDigits(text);
     } else {
         sprintf(text, "%8u", (unsigned)sw->hz);
         if (text[2] == ' ')
             text[2] = '0';                  // below 1 MHz: "0.531"
         if (text[1] == ' ')
             text[1] = '0';
-        DrawSWDigits(text, sw->mode != K10_SW_AM);
+        DrawSWDigits(text);
     }
 
-    if (sw->stepHz >= 1000u)
-        sprintf(text, "STEP %uk", sw->stepHz / 1000u);
-    else
-        sprintf(text, "STEP %u", sw->stepHz);
-    sprintf(bandwidth, "BW %s", sw->bandwidth);
-    DrawInfoTiny(SIDE_W + 3u, text, bandwidth);
+    DrawParamNames();
     DrawMeter();
 
 #ifdef ENABLE_FEAT_F4HWN

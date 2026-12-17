@@ -984,9 +984,11 @@ static void MAIN_Key_STAR(bool bKeyPressed, bool bKeyHeld)
 
 static void MAIN_Key_UP_DOWN(bool bKeyPressed, bool bKeyHeld, int8_t Direction)
 {
+#ifndef ENABLE_K10      // on the K10 the right arrow (UP) always tunes up
     if (!gEeprom.SET_NAV) {
         Direction = -Direction;
     }
+#endif
 
 #ifdef ENABLE_FEAT_F4HWN // Set Squelch F + UP or Down
     if(gWasFKeyPressed) {
