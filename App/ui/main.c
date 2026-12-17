@@ -1095,8 +1095,8 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
     static int16_t noise = -200;
     if (!rx || noise == -200)
         noise = dBm;
-    sprintf(text, "N%d", noise);
-    GUI_DisplaySmallest(text, 2, 42, false, true);
+    sprintf(text, "%d", noise);
+    K10_Text(2, 40, text);          /* the font of the A / B view */
 }
 #endif
 
