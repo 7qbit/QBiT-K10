@@ -1004,7 +1004,7 @@ void UI_DisplayAudioScope(void)
 #define AM_RX    56
 #define AM_RY    21
 #define AM_SPAN  62
-#define AM_EDGE  20          /* per mille of the arc per edge: 250 = 4 edges, 20 = smooth */          /* degrees to each side of the vertical */
+#define AM_EDGE  250         /* per mille of the arc per polygon edge: 250 = 4 edges, 20 = smooth */          /* degrees to each side of the vertical */
 
 static int am_sin1000(int deg)      /* 0..90 degrees, steps of 5 */
 {
@@ -1065,9 +1065,9 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
     }
     for (unsigned i = 0; i < sizeof(ticks) / sizeof(ticks[0]); i++) {
         const bool major = i == 0 || i == 4 || i >= 5;
-        /* ticks stand straight down from the arc */
+        /* a dot on the arc instead of a tick: 2 x 2 for the main marks */
         am_point(ticks[i].f, 1000, &x0, &y0);
-        am_line(x0, y0, x0, y0 + (major ? 3 : 2), false);
+        K10_Fill((unsigned)x0, (unsigned)y0, major ? 2u : 1u, major ? 2u : 1u, K10_SET);
         am_point(ticks[i].f, 700, &x0, &y0);
         const int w = (int)strlen(ticks[i].label) * 4 - 1;
         GUI_DisplaySmallest(ticks[i].label, (uint8_t)(x0 - w / 2), (uint8_t)(y0 - 2), false, true);
@@ -1076,7 +1076,7 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
     /* needle */
     /* the needle rests at the left until the squelch opens, then it shows the real level */
     int level = !rx ? -141 : dBm < -141 ? -141 : dBm > -53 ? -53 : dBm;
-    am_point((level + 141) * 1000 / 88, 950, &x1, &y1);
+    am_point((level + 141) * 1000 / 88, 880, &x1, &y1);
     am_point((level + 141) * 1000 / 88, 250, &x0, &y0);     /* the needle starts off the pivot */
     am_line(x0, y0, x1, y1, true);
     am_line(x0 + 1, y0, x1 + 1, y1, true);
