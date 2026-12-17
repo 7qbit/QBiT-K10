@@ -1,0 +1,23 @@
+name: Release fix
+
+# Push a tag name to .github/release-fix.txt: that release loses the pre-release mark, becomes
+# the latest release and gets the current text from .github/release-notes.md.
+on:
+  push:
+    paths: ['.github/release-fix.txt']
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Update the release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        tag="$(head -n 1 .github/release-fix.txt)"
+        gh release edit "$tag" --prerelease=false --latest \
+          --title "QBiT-K10 ${tag}" --notes-file .github/release-notes.md
