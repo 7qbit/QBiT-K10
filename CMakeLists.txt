@@ -90,6 +90,12 @@ add_executable(${EXE_NAME})
 add_subdirectory(Drivers)
 add_subdirectory(Middlewares)
 add_subdirectory(Core)
+# Call sign shown in the K10 system info (menu SysInf, page 1). Part of every build,
+# also the released one; local.cmake may override it.
+if(NOT K10_CALLSIGN)
+    set(K10_CALLSIGN "DN9BL")
+endif()
+
 # machine-local settings, never committed
 include(${CMAKE_CURRENT_SOURCE_DIR}/local.cmake OPTIONAL)
 
