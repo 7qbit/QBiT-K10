@@ -1065,9 +1065,9 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
     }
     for (unsigned i = 0; i < sizeof(ticks) / sizeof(ticks[0]); i++) {
         const bool major = i == 0 || i == 4 || i >= 5;
-        /* a dot on the arc instead of a tick: 2 x 2 for the main marks */
+        /* a dot on the arc instead of a tick: 3 x 3 for the main marks, 2 x 2 for the others */
         am_point(ticks[i].f, 1000, &x0, &y0);
-        K10_Fill((unsigned)x0, (unsigned)y0, major ? 2u : 1u, major ? 2u : 1u, K10_SET);
+        K10_Fill((unsigned)(x0 - (major ? 1 : 0)), (unsigned)(y0 - (major ? 1 : 0)), major ? 3u : 2u, major ? 3u : 2u, K10_SET);
         am_point(ticks[i].f, 700, &x0, &y0);
         const int w = (int)strlen(ticks[i].label) * 4 - 1;
         GUI_DisplaySmallest(ticks[i].label, (uint8_t)(x0 - w / 2), (uint8_t)(y0 - 2), false, true);
