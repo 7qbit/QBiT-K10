@@ -10,7 +10,7 @@ Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v0.7.0<F7` (PreStable). Releases can transmit, see [Transmitting](#transmitting).
+Version `v1.1.0<F7` (PreStable). Releases can transmit, see [Transmitting](#transmitting).
 
 ## Hardware
 
@@ -116,9 +116,9 @@ flash the other firmware again through the bootloader (hold `PTT` at power-on).
 | `0` on the main screen | opens the radio as last used | |
 | `F` `0` or hold `0` | switch to shortwave | switch to FM |
 | side keys | `FM RADIO` / `SW RADIO` open their receiver; while the radio plays, both switch over | shortwave opens in AM, the first BAND press returns to the last SSB or CW mode |
-| BAND | - | AM, LSB, USB, CW |
-| V/M | VFO / memory | next broadcast or amateur band |
-| A/B | - | bandwidth |
+| BAND | next FM range: 64-108, 87.5-108, 76-108, 76-90, 64-76 MHz | next band tab: LW, MW, SW, 40m, 20m, 15m, 10m |
+| V/M | VFO / memory | modulation: AM, LSB, USB, CW |
+| A/B | - | setting: BW, STEP, BFO, SHIFT, RIT; arrows change it, EXIT or 10 s ends it |
 | `<` `>` | tune, faster when held | tune by the step, faster when held |
 | `*` | scan | step size (1 Hz to 9/10 kHz); decimal point while typing |
 | digits, including `0` | frequency / channel | frequency as shown: MHz, kHz, Hz |
@@ -126,7 +126,8 @@ flash the other firmware again through the bootloader (hold `PTT` at power-on).
 | EXIT | cancel the entry / leave the radio | cancel the entry / leave the radio |
 
 Typing shortwave frequencies: eight digits are MHz (2), kHz (3) and Hz (3) and need no
-confirmation, for example `14430200`. A leading zero is added by itself where only one MHz digit
+confirmation, for example `14430200`; `00` `531` is 531 kHz. What is typed is also taken over
+after 8 seconds without a key. A leading zero is added by itself where only one MHz digit
 is possible (`7432150`). Shorter entries are filled with zeros: `7` MENU is 7 MHz, `1` `*` `8`
 MENU is 1.8 MHz. Frequencies outside 0.150-30 MHz show `INVALID` and keep the old one. AM tunes
 in whole kHz; the 1 Hz steps of LSB, USB and CW are only as accurate as the chip's crystal.
@@ -158,6 +159,17 @@ on the K10, so the flash security registers are never written.
 | Shortwave, typed entry, app installer | not yet confirmed |
 | Knobs, receive audio, power switch | open |
 | Transmit, GNSS; APRS, apps and Bluetooth of the `K10` preset | not tested |
+
+## What `v1.1.0<F7` adds
+
+- Single-watch screen with an analog S-meter and a dark bottom bar (`VFO A`, `VFO B`, `M-A`, `M-B`).
+- Shortwave screen: seven band tabs, modulation column, `BW` / `STEP` / `BFO` / `SHIFT` / `RIT`
+  on the A/B key, reliable typed entry.
+- FM range on the BAND key.
+- Auto power off really switches the radio off (switch off and on to wake it).
+- Battery in percent; arrow keys tune in the right direction; GNSS setting kept over restarts.
+- The radio comes back after a reception that interrupted it.
+- Power-on voltage screen with a smaller font.
 
 ## Transmitting
 

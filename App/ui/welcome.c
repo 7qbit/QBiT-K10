@@ -318,8 +318,17 @@ void UI_DisplayWelcome(void)
             }
         }
 
-        UI_PrintString(WelcomeString0, 0, 127, 0, 10);
-        UI_PrintString(WelcomeString1, 0, 127, 2, 10);
+#ifdef ENABLE_K10
+        if (gEeprom.POWER_ON_DISPLAY_MODE == POWER_ON_DISPLAY_MODE_VOLTAGE) {
+            /* voltage screen: a little smaller, above the name capsule */
+            UI_PrintStringSmallBold(WelcomeString0, 0, 127, 1);
+            UI_PrintString(WelcomeString1, 0, 127, 2, 8);
+        } else
+#endif
+        {
+            UI_PrintString(WelcomeString0, 0, 127, 0, 10);
+            UI_PrintString(WelcomeString1, 0, 127, 2, 10);
+        }
 
 #ifdef ENABLE_FEAT_F4HWN
 #ifdef ENABLE_K10
