@@ -1,0 +1,21 @@
+name: Release reset
+
+# One-off: deletes the release and the tag named in .github/release-reset.txt.
+on:
+  push:
+    paths: ['.github/release-reset.txt']
+
+permissions:
+  contents: write
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Delete release and tag
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        tag="$(head -n 1 .github/release-reset.txt)"
+        gh release delete "$tag" --yes --cleanup-tag
