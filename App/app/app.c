@@ -2266,6 +2266,10 @@ void APP_TimeSlice500ms(void)
                 }
             }
 
+#ifdef ENABLE_K10
+            if (gFmRadioMode && K10_SW_IsSelected())
+                K10_SW_EntryTimeout();      // shortwave keeps what was typed
+#endif
             cancelUserInputModes();
             gHasVfoBackup = false;
         }

@@ -39,7 +39,8 @@ typedef struct {
 
 const K10_SW_State_t *K10_SW_State(void);
 unsigned K10_SW_Band(void);
-bool K10_SW_EntryIsKhz(void);        // the typed digits are kHz (the entry began with 0)
+int  K10_SW_EntryPoint(void);        // digits typed before the decimal point, -1: a kHz entry
+void K10_SW_EntryTimeout(void);      // apply what was typed
 int  K10_SW_Param(void);             // parameter A/B selected, -1: none (BW STEP BFO SHIFT RIT)
 void K10_SW_ParamText(unsigned i, char *out);   // its value, 8 characters at most          // tab of the tuned frequency
 

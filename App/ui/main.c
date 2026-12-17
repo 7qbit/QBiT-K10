@@ -1000,10 +1000,10 @@ void UI_DisplayAudioScope(void)
  * a needle and the numbers below. Drawn in y 17..37; the status strip starts
  * at y 40. Scale: S1 = -141 dBm .. S9 = -93 dBm .. +40 = -53 dBm. */
 #define AM_CX    64
-#define AM_CY    36
-#define AM_RX    50
-#define AM_RY    17
-#define AM_SPAN  68          /* degrees to each side of the vertical */
+#define AM_CY    41
+#define AM_RX    37
+#define AM_RY    24
+#define AM_SPAN  62          /* degrees to each side of the vertical */
 
 static int am_sin1000(int deg)      /* 0..90 degrees, steps of 5 */
 {
@@ -1050,7 +1050,7 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9)
     char text[8];
     int x0, y0, x1, y1;
 
-    K10_Fill(0, 17, 128, 21, K10_CLEAR);
+    K10_Fill(0, 16, 128, 31, K10_CLEAR);
 
     /* the arc; the part above S9 is drawn double */
     am_point(0, 1000, &x0, &y0);
@@ -1079,18 +1079,18 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9)
     /* needle */
     int level = dBm < -141 ? -141 : dBm > -53 ? -53 : dBm;
     am_point((level + 141) * 1000 / 88, 880, &x1, &y1);
-    am_line(AM_CX, 37, x1, y1);
-    am_line(AM_CX + 1, 37, x1 + 1, y1);
+    am_line(AM_CX, AM_CY, x1, y1);
+    am_line(AM_CX + 1, AM_CY, x1 + 1, y1);
 
-    /* name and numbers */
+    /* name left, S value right at the top; the noise floor in dBm right below the arc */
     GUI_DisplaySmallest("S-METER", 2, 18, false, true);
-    sprintf(text, "%d", dBm);
-    GUI_DisplaySmallest(text, 2, 32, false, true);
     if (overS9)
         sprintf(text, "+%u", overS9);
     else
         sprintf(text, "S%u", sLevel);
-    K10_Text(127u - K10_TextWidth(text), 30, text);
+    K10_Text(127u - K10_TextWidth(text), 17, text);
+    sprintf(text, "%d", dBm);
+    GUI_DisplaySmallest(text, (uint8_t)(AM_CX - (int)(strlen(text) * 4 - 1) / 2), 42, false, true);
 }
 #endif
 
@@ -1238,6 +1238,7 @@ void DisplayRSSIBar(const bool now)
             ST7565_BlitLine(2);
             ST7565_BlitLine(3);
             ST7565_BlitLine(4);
+            ST7565_BlitLine(5);
         }
         return;
     }
@@ -1376,25 +1377,13 @@ void UI_MAIN_TimeSlice10ms(void)
 static bool aprs_lines_on;
 static void UI_MAIN_DrawAprsLines(bool now)
 {
-    char t[16];
-    /* the two APRS station rows gave way to the status strip and the S-meter */
-#ifdef ENABLE_SCAN_RANGES
-    const bool time_ln = !gScanRangeStart;       /* scan range: line 6 holds its sub-tone */
-#else
-    const bool time_ln = true;
-#endif
-    if (time_ln)
-        memset(gFrameBuffer[5], 0, LCD_WIDTH);      /* also wipes the old status strip */
-    if (time_ln && K10_Clock_Utc()) {
-        k10_tm_t tm;                             /* straight from the RTC, local time */
-        K10_Clock_Split(K10_Clock_Local(), &tm);
-        sprintf(t, "%02u-%02u %02u:%02u", tm.month, tm.day, tm.hour, tm.min);
-        UI_PrintStringSmallNormal(t, 2, 0, 5);
+    /* no date line any more; the old status strip (y 40) is replaced by the bottom bar */
+    if (center_line != CENTER_LINE_RSSI) {
+        K10_Fill(0, 40, 128, 7, K10_CLEAR);
+        if (now)
+            ST7565_BlitLine(5);
     }
     aprs_lines_on = true;
-    if (now) {
-        if (time_ln) ST7565_BlitLine(5);
-    }
 }
 #endif
 

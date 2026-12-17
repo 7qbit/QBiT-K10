@@ -409,31 +409,38 @@ bool K10_SW_InvalidShown(void)
     return sInvalidTicks > 0;
 }
 
-// A first typed 0 makes the entry kHz ("0531" = 531 kHz); otherwise it is MM kkk hhh
-static bool sKhzEntry;
+// Typed frequency. Plain digits are kHz ("531", "14200", "0531"); STAR after one or two
+// digits is the decimal point of a MHz entry ("9" * "65" = 9.65 MHz, up to Hz). MENU, F
+// or the entry timeout apply it; the band tab follows the frequency.
+static int8_t sPoint = -1;              // digits before the point, -1: none typed
 
-bool K10_SW_EntryIsKhz(void)
+int K10_SW_EntryPoint(void)
 {
-    return sKhzEntry && gInputBoxIndex > 0;
+    return gInputBoxIndex && sPoint >= 0 && sPoint <= (int)gInputBoxIndex ? sPoint : -1;
 }
 
-// Tune to what was typed, missing digits count as zero
 static void apply_entry(void)
 {
+    const int point = K10_SW_EntryPoint();
     uint32_t hz = 0;
 
-    if (K10_SW_EntryIsKhz()) {
-        sKhzEntry = false;
+    if (point >= 0) {
+        uint32_t whole = 0, frac = 0;
+
+        for (int i = 0; i < point; i++)
+            whole = whole * 10u + gInputBox[i];
+        for (int i = 0; i < 6; i++)
+            frac = frac * 10u + (point + i < (int)gInputBoxIndex ? gInputBox[point + i] : 0);
+        hz = whole * 1000000u + frac;
+    } else {
         for (unsigned i = 0; i < gInputBoxIndex; i++)
             hz = hz * 10u + gInputBox[i];
         hz *= 1000u;
-    } else {
-        for (unsigned i = 0; i < ENTRY_DIGITS; i++)
-            hz = hz * 10u + (i < gInputBoxIndex ? gInputBox[i] : 0);
     }
     if (!is_ssb())
         hz -= hz % 1000u;               // AM tunes in kHz
     gInputBoxIndex = 0;
+    sPoint = -1;
     gKeyInputCountdown = 0;
     gUpdateDisplay = true;
     if (hz >= SW_MIN_HZ && hz <= SW_MAX_HZ)
@@ -442,45 +449,41 @@ static void apply_entry(void)
         K10_SW_SignalInvalid();
 }
 
-// The decimal point after a single MHz digit
-static void end_of_mhz(void)
+// The entry ran out of time: keep what was typed
+void K10_SW_EntryTimeout(void)
 {
-    if (sKhzEntry)
-        return;
-    if (gInputBoxIndex == 1) {
-        gInputBox[1] = gInputBox[0];
-        gInputBox[0] = 0;
-        gInputBoxIndex = 2;
-    }
+    if (gInputBoxIndex)
+        apply_entry();
 }
 
 static void type_digit(KEY_Code_t key)
 {
     sParam = -1;
     if (gInputBoxIndex == 0)
-        sKhzEntry = key == KEY_0;
-    if (sKhzEntry) {
-        if (gInputBoxIndex >= 6u) {             // 0 and up to 30000 kHz
-            gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-            return;
-        }
-        INPUTBOX_Append(key);
-        sInvalidTicks = 0;
-        gKeyInputCountdown = key_input_timeout_500ms;
-        gUpdateDisplay = true;
+        sPoint = -1;
+    const int point = K10_SW_EntryPoint();
+    // kHz: five digits (30000); MHz: two before the point, six after
+    const bool full = point < 0 ? gInputBoxIndex >= 5u : gInputBoxIndex >= (unsigned)point + 6u;
+
+    if (full || gInputBoxIndex >= 8u) {
+        gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
         return;
     }
-    // there is nothing above 30 MHz: 4..9 and "35" start with a single MHz digit
-    if (gInputBoxIndex == 0 && key >= KEY_4)
-        INPUTBOX_Append(KEY_0);
-    else if (gInputBoxIndex == 1 && gInputBox[0] * 10 + key > 30)
-        end_of_mhz();
     INPUTBOX_Append(key);
     sInvalidTicks = 0;
     gKeyInputCountdown = key_input_timeout_500ms;
     gUpdateDisplay = true;
-    if (gInputBoxIndex == ENTRY_DIGITS)
-        apply_entry();
+}
+
+// STAR in an entry: the decimal point
+static void entry_point(void)
+{
+    if (K10_SW_EntryPoint() < 0 && gInputBoxIndex >= 1u && gInputBoxIndex <= 2u)
+        sPoint = (int8_t)gInputBoxIndex;
+    else
+        gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+    gKeyInputCountdown = key_input_timeout_500ms;
+    gUpdateDisplay = true;
 }
 
 // A/B = bandwidth, BAND = next band, V/M = modulation
@@ -568,8 +571,7 @@ void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey)
         }
     } else if (key == KEY_STAR) {
         if (gInputBoxIndex) {
-            end_of_mhz();
-            gUpdateDisplay = true;
+            entry_point();
             return;
         }
         if (is_ssb())

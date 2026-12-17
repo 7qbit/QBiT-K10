@@ -102,6 +102,11 @@ void FUNCTION_Foreground(const FUNCTION_Type_t PreviousFunction)
         gVFO_RSSI_bar_level[0] = 0;
         gVFO_RSSI_bar_level[1] = 0;
     } else if (PreviousFunction != FUNCTION_RECEIVE) {
+#if defined(ENABLE_K10) && defined(ENABLE_FMRADIO_EMBEDDED)
+        /* a short squelch break (INCOMING, MONITOR) silenced the radio too: bring it back */
+        if (gFmRadioMode && PreviousFunction != FUNCTION_POWER_SAVE && PreviousFunction != FUNCTION_FOREGROUND)
+            gFM_RestoreCountdown_10ms = fm_restore_countdown_10ms;
+#endif
         return;
     }
 
