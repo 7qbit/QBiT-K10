@@ -1001,7 +1001,7 @@ void UI_DisplayAudioScope(void)
  * at y 40. Scale: S1 = -141 dBm .. S9 = -93 dBm .. +40 = -53 dBm. */
 #define AM_CX    64
 #define AM_CY    38
-#define AM_RX    42
+#define AM_RX    56
 #define AM_RY    21
 #define AM_SPAN  62          /* degrees to each side of the vertical */
 
@@ -1041,11 +1041,11 @@ static void am_line(int x0, int y0, int x1, int y1)
     }
 }
 
-static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9)
+static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9, bool rx)
 {
     static const struct { uint16_t f; const char *label; } ticks[] = {
         { 0, "1" }, { 136, "3" }, { 273, "5" }, { 409, "7" }, { 545, "9" },
-        { 773, "+20" }, { 1000, "+40" },
+        { 773, "20" }, { 1000, "40" },
     };
     char text[8];
     int x0, y0, x1, y1;
@@ -1057,12 +1057,6 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9)
     for (int f = 20; f <= 1000; f += 20) {
         am_point(f, 1000, &x1, &y1);
         am_line(x0, y0, x1, y1);
-        if (f > 545) {
-            int xa, ya, xb, yb;
-            am_point(f - 20, 930, &xa, &ya);
-            am_point(f, 930, &xb, &yb);
-            am_line(xa, ya, xb, yb);
-        }
         x0 = x1;
         y0 = y1;
     }
@@ -1071,31 +1065,34 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9)
         am_point(ticks[i].f, 1000, &x0, &y0);
         am_point(ticks[i].f, major ? 760 : 840, &x1, &y1);
         am_line(x0, y0, x1, y1);
-        am_point(ticks[i].f, 560, &x0, &y0);
+        am_point(ticks[i].f, 600, &x0, &y0);
         const int w = (int)strlen(ticks[i].label) * 4 - 1;
         GUI_DisplaySmallest(ticks[i].label, (uint8_t)(x0 - w / 2), (uint8_t)(y0 - 2), false, true);
     }
 
     /* needle */
-    int level = dBm < -141 ? -141 : dBm > -53 ? -53 : dBm;
+    /* the needle rests at the left until the squelch opens, then it shows the real level */
+    int level = !rx ? -141 : dBm < -141 ? -141 : dBm > -53 ? -53 : dBm;
     am_point((level + 141) * 1000 / 88, 880, &x1, &y1);
     am_point((level + 141) * 1000 / 88, 250, &x0, &y0);     /* the needle starts off the pivot */
     am_line(x0, y0, x1, y1);
     am_line(x0 + 1, y0, x1 + 1, y1);
 
-    /* name left, S value right at the top; the noise floor in dBm right below the arc */
+    /* name left, S value right at the top (only while receiving) */
     GUI_DisplaySmallest("S-METER", 2, 18, false, true);
-    if (overS9)
-        sprintf(text, "+%u", overS9);
-    else
-        sprintf(text, "S%u", sLevel);
-    K10_Text(127u - K10_TextWidth(text), 17, text);
-    /* received signal, large, below the needle's pivot */
-    sprintf(text, "%d", dBm);
-    K10_Text(AM_CX - K10_TextWidth(text) / 2u, 40, text);
+    if (rx) {
+        if (overS9)
+            sprintf(text, "+%u", overS9);
+        else
+            sprintf(text, "S%u", sLevel);
+        K10_Text(127u - K10_TextWidth(text), 17, text);
+        /* received signal, large, below the needle's pivot */
+        sprintf(text, "%d", dBm);
+        K10_Text(AM_CX - K10_TextWidth(text) / 2u, 40, text);
+    }
     /* noise floor: the last level seen while nothing was received, small, above the VFO bar */
     static int16_t noise = -200;
-    if (!FUNCTION_IsRx() || noise == -200)
+    if (!rx || noise == -200)
         noise = dBm;
     sprintf(text, "N%d", noise);
     GUI_DisplaySmallest(text, 2, 42, false, true);
@@ -1241,7 +1238,7 @@ void DisplayRSSIBar(const bool now)
 
 #ifdef ENABLE_K10
     if (isMainOnly()) {
-        UI_MAIN_DrawAnalogMeter(display_rssi_dBm, s_level, overS9Bars ? overS9dBm : 0);
+        UI_MAIN_DrawAnalogMeter(display_rssi_dBm, s_level, overS9Bars ? overS9dBm : 0, FUNCTION_IsRx());
         if (now) {
             ST7565_BlitLine(2);
             ST7565_BlitLine(3);

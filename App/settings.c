@@ -606,7 +606,6 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
          * back an erased 0xFF with only bit 4 cleared (0xEF), so a 1 must mean
          * "off" or every new install starts with GPS on. */
         gSetting_k10_gps = ((tmp >> 1) & 0x01) == 0;
-        gSetting_k10_gps = true;    /* owner: GNSS is on after every start (the side key still switches it for the session) */
 #endif
 #ifdef ENABLE_FEAT_F4HWN_SET_FNT
         gSetting_set_fnt = (Data[3] < FONT_VARIANT_COUNT)
