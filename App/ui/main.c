@@ -1000,7 +1000,7 @@ void UI_DisplayAudioScope(void)
  * a needle and the numbers below. Drawn in y 17..37; the status strip starts
  * at y 40. Scale: S1 = -141 dBm .. S9 = -93 dBm .. +40 = -53 dBm. */
 #define AM_CX    64
-#define AM_CY    38
+#define AM_CY    39
 #define AM_RX    56
 #define AM_RY    21
 #define AM_SPAN  62          /* degrees to each side of the vertical */
@@ -1025,14 +1025,16 @@ static void am_point(int f, int k, int *x, int *y)
     *y = AM_CY - AM_RY * k / 1000 * c / 1000;
 }
 
-static void am_line(int x0, int y0, int x1, int y1)
+static void am_line(int x0, int y0, int x1, int y1, bool dotted)
 {
+    unsigned n = 0;
     const int dx = x1 > x0 ? x1 - x0 : x0 - x1, dy = y1 > y0 ? y0 - y1 : y1 - y0;
     const int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
     int err = dx + dy;
 
     for (;;) {
-        K10_Pixel((unsigned)x0, (unsigned)y0, K10_SET);
+        if (!dotted || (n++ & 1u) == 0)
+            K10_Pixel((unsigned)x0, (unsigned)y0, K10_SET);
         if (x0 == x1 && y0 == y1)
             break;
         const int e2 = 2 * err;
@@ -1056,15 +1058,15 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
     am_point(0, 1000, &x0, &y0);
     for (int f = 20; f <= 1000; f += 20) {
         am_point(f, 1000, &x1, &y1);
-        am_line(x0, y0, x1, y1);
+        am_line(x0, y0, x1, y1, false);
         x0 = x1;
         y0 = y1;
     }
     for (unsigned i = 0; i < sizeof(ticks) / sizeof(ticks[0]); i++) {
         const bool major = i == 0 || i == 4 || i >= 5;
         am_point(ticks[i].f, 1000, &x0, &y0);
-        am_point(ticks[i].f, major ? 760 : 840, &x1, &y1);
-        am_line(x0, y0, x1, y1);
+        am_point(ticks[i].f, major ? 880 : 920, &x1, &y1);
+        am_line(x0, y0, x1, y1, false);
         am_point(ticks[i].f, 600, &x0, &y0);
         const int w = (int)strlen(ticks[i].label) * 4 - 1;
         GUI_DisplaySmallest(ticks[i].label, (uint8_t)(x0 - w / 2), (uint8_t)(y0 - 2), false, true);
@@ -1075,8 +1077,8 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
     int level = !rx ? -141 : dBm < -141 ? -141 : dBm > -53 ? -53 : dBm;
     am_point((level + 141) * 1000 / 88, 880, &x1, &y1);
     am_point((level + 141) * 1000 / 88, 250, &x0, &y0);     /* the needle starts off the pivot */
-    am_line(x0, y0, x1, y1);
-    am_line(x0 + 1, y0, x1 + 1, y1);
+    am_line(x0, y0, x1, y1, true);
+    am_line(x0 + 1, y0, x1 + 1, y1, true);
 
     /* name left, S value right at the top (only while receiving) */
     GUI_DisplaySmallest("S-METER", 2, 18, false, true);
