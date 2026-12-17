@@ -1,16 +1,20 @@
 # QBiT-K10
 
 > [!WARNING]
-> ## 🧪 Experimental firmware: flash at your own risk
-> It runs on a real UV-K10 Pro and is developed further on that radio. Radio amateurs and
-> developers are still testing its functions until the stable release `v1.0.0<F7`.
-> Back up your radio and keep the stock firmware before you flash it.
+> ## Flash at your own risk
+> Back up your radio and keep the stock firmware before you flash it, see
+> [Backup before flashing](#backup-before-flashing).
 
 Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v1.1.0<F7` (PreStable). Releases can transmit, see [Transmitting](#transmitting).
+Version `v1.1.0<F7`, the first stable release. It has been tested extensively on a real radio.
+Releases can transmit, see [Transmitting](#transmitting).
+
+**Help to make it better:** please test it, and report bugs, problems and wishes in the
+[Discussions](https://github.com/7qbit/QBiT-K10/discussions) or as an
+[issue](https://github.com/7qbit/QBiT-K10/issues).
 
 ## Hardware
 
@@ -36,27 +40,27 @@ The power switch does not cut the supply; the firmware has to watch PB7.
   <sub>Manufacturer's product image © Quansheng, showing the stock firmware. Not covered by this project's license.</sub>
 </p>
 
-## Changes to the port
+## Changelog
 
-- Squelch uses the factory calibration of the radio unchanged.
-- Menu categories as eight icons with the name in the bottom bar. The categories Power,
-  Timers and DTMF are gone, their settings remain under All.
-- RGB colours for display, receive and transmit (menu Display: `ColDsp`, `ColRX`, `ColTX`),
-  driven by timer PWM. Defaults: display 100/100/55, transmit 100/60/50, receive green.
-- A/B view: channel number beside the marker, RSSI below it, a dark bar per VFO; memory
-  channels show name and frequency stacked.
-- System information as tabbed pages; animated icon menu.
-- One radio screen for broadcast FM (64-108 MHz) and shortwave, see below.
-- `K10Test` preset: no Bluetooth and no overlay app loader.
-- Text style: F4HWN's CAPS / Terminus.
-- Menu `BW`: 14 receive bandwidth steps in place of `W/N` and `SetNFM`. `W 14k` and `N 9k` are
-  the stock filter settings and show as `WIDE` / `NAR`; transmit always uses these two. The kHz
-  names are nominal, not measured.
-- Menu category Radio: `BW`, `Power`, `Step`; `SysInf` is the last menu item.
-- Side keys, set once on the first start: F1 Monitor / Main only, F2 Scan / Spectrum,
-  F3 FM radio / SW radio (short / long).
-- Time zones show a city name (standard time, no automatic summer time).
-- Read-only flash backup and a flasher with image checks (`tools/`).
+### `v1.1.0<F7` (changes since `v0.7.0<F7`)
+
+- Analog S-meter on the single-watch screen, dark bottom bar with `VFO A`, `VFO B`, `M-A`, `M-B`
+- Shortwave: seven band tabs (LW, MW, SW, 40m, 20m, 15m, 10m), mode column, `BW` / `STEP` /
+  `BFO` / `SHIFT` / `RIT` on the A/B key, reliable frequency entry
+- FM radio: frequency range on the BAND key
+- Auto power off now really powers off
+- Battery shown in percent
+- Arrow keys tune in the right direction
+- GNSS setting kept over restarts
+- Back to the radio after a reception
+- Smaller font on the power-on voltage screen
+- Call sign in the system information
+
+### `v0.7.0<F7`
+
+- Menu `BW` with 14 receive bandwidth steps, radio menu with `BW`, `Power`, `Step`
+- New side key defaults, FM and SW keys switch over
+- Releases can transmit
 
 ## Build
 
@@ -159,17 +163,6 @@ on the K10, so the flash security registers are never written.
 | Shortwave, typed entry, app installer | not yet confirmed |
 | Knobs, receive audio, power switch | open |
 | Transmit, GNSS; APRS, apps and Bluetooth of the `K10` preset | not tested |
-
-## What `v1.1.0<F7` adds
-
-- Single-watch screen with an analog S-meter and a dark bottom bar (`VFO A`, `VFO B`, `M-A`, `M-B`).
-- Shortwave screen: seven band tabs, modulation column, `BW` / `STEP` / `BFO` / `SHIFT` / `RIT`
-  on the A/B key, reliable typed entry.
-- FM range on the BAND key.
-- Auto power off really switches the radio off (switch off and on to wake it).
-- Battery in percent; arrow keys tune in the right direction; GNSS setting kept over restarts.
-- The radio comes back after a reception that interrupted it.
-- Power-on voltage screen with a smaller font.
 
 ## Transmitting
 

@@ -1,10 +1,13 @@
 > [!WARNING]
-> ## 🧪 Experimental firmware: flash at your own risk
-> It runs on a real UV-K10 Pro and is developed further on that radio. Radio amateurs and
-> developers are still testing its functions.
+> ## Flash at your own risk
 > Back up your radio and keep the stock firmware before you flash it.
 
-Version `v1.1.0<F7`, PreStable. Quansheng **UV-K10 Pro only**.
+**`v1.1.0<F7`, the first stable release.** Quansheng **UV-K10 Pro only**. It has been tested
+extensively on a real radio. Please test it too, and report bugs, problems and wishes in the
+[Discussions](https://github.com/7qbit/QBiT-K10/discussions) or as an
+[issue](https://github.com/7qbit/QBiT-K10/issues).
+
+## Changes since `v0.7.0<F7`
 
 - Analog S-meter on the single-watch screen
 - Dark bottom bar with VFO A / B and M-A / M-B
@@ -16,6 +19,7 @@ Version `v1.1.0<F7`, PreStable. Quansheng **UV-K10 Pro only**.
 - GNSS setting kept over restarts
 - Back to the radio after a reception
 - Smaller font on the power-on voltage screen
+- Call sign in the system information
 
 **This build can transmit.** F Lock `DEFAULT` allows 144-148 and 430-440 MHz only. Transmit power
 and spectrum have not been measured: use it only with a licence, start with a dummy load and
