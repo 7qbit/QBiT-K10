@@ -16,6 +16,7 @@
 
 #ifdef ENABLE_K10
 #include "app/k10_bw.h"
+#include "app/k10_txpower.h"
 #endif
 #include "driver/bk4819-regs.h"
 #include <string.h>
@@ -665,23 +666,26 @@ void RADIO_ConfigureSquelchAndOutputPower(VFO_Info_t *pInfo)
     //      4b 4b 4b 78 78 78 96 96 96 ff ff ff ff ff ff ff 400 MHz
     //      32 32 32 64 64 64 94 8c 8c ff ff ff ff ff ff ff 470 MHz
 
-    uint8_t Txp[3];
     uint8_t Op = 0; // Low eeprom calibration data
     uint8_t currentPower = pInfo->OUTPUT_POWER;
 
 #ifdef ENABLE_K10
-    /* UV-K10 Pro: native 7-band x 3-level (LOW/MIDDLE/HIGH) stock calibration at 0x0200A8 */
+    /* UV-K10 Pro: factory calibration with three levels (LOW/MIDDLE/HIGH) and
+     * a PA gain byte per band; replaces the F4HWN power table below. */
     if (currentPower == OUTPUT_POWER_USER)
         Op = (gSetting_set_pwr < 3) ? gSetting_set_pwr : 0;
     else if (currentPower == OUTPUT_POWER_HIGH)
         Op = 2;
     else if (currentPower == OUTPUT_POWER_MID)
         Op = 1;
-    else
-        Op = 0;
 
-    PY25Q16_ReadBuffer(0x0200A8u + ((uint32_t)Band * 16u) + ((uint32_t)Op * 3u), Txp, 3);
+    uint8_t record[K10_TXP_RECORD];
+    PY25Q16_ReadBuffer(0x0200A8u + (uint32_t)Band * 16u, record, sizeof(record));
+    pInfo->TXP_CalculatedSetting = K10_TXP_Bias(record, Op, Band, pInfo->pTX->Frequency);
+    pInfo->TXP_Gain              = K10_TXP_Gain(record);
 #else
+    uint8_t Txp[3];
+
     if (currentPower == OUTPUT_POWER_USER)
         currentPower = gSetting_set_pwr;
     else
@@ -732,7 +736,6 @@ void RADIO_ConfigureSquelchAndOutputPower(VFO_Info_t *pInfo)
         }
     #endif
 #endif
-#endif /* ENABLE_K10 */
 
     pInfo->TXP_CalculatedSetting = FREQUENCY_CalculateOutputPower(
         Txp[0],
@@ -742,6 +745,7 @@ void RADIO_ConfigureSquelchAndOutputPower(VFO_Info_t *pInfo)
         (frequencyBandTable[Band].lower + frequencyBandTable[Band].upper) / 2,
          frequencyBandTable[Band].upper,
         pInfo->pTX->Frequency);
+#endif /* ENABLE_K10 */
 
     // *******************************
 }
@@ -1074,9 +1078,11 @@ static void RADIO_SetTxParametersEx(bool fm)
 
     SYSTEM_DelayMs(fm * 5);
 
-    BK4819_SetupPowerAmplifier(gCurrentVfo->TXP_CalculatedSetting, gCurrentVfo->pTX->Frequency);
 #ifdef ENABLE_K10
+    BK4819_SetupPowerAmplifierWithGain(gCurrentVfo->TXP_CalculatedSetting, gCurrentVfo->TXP_Gain);
     K10_PROTO_PaHook();                 /* stock 0x02C9 TX calibration bias / gain */
+#else
+    BK4819_SetupPowerAmplifier(gCurrentVfo->TXP_CalculatedSetting, gCurrentVfo->pTX->Frequency);
 #endif
 
     SYSTEM_DelayMs(fm * 10);

@@ -73,6 +73,7 @@ enable_feature(ENABLE_K10
     app/k10_gps.c
     driver/si4732.c
     app/k10_bw.c
+    app/k10_txpower.c
     app/k10_clock.c
     app/k10_color.c
     driver/k10_rgb.c

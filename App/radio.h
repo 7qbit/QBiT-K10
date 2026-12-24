@@ -110,6 +110,9 @@ typedef struct VFO_Info_t
     uint8_t        TX_LOCK;
     uint8_t        OUTPUT_POWER;
     uint8_t        TXP_CalculatedSetting;
+#ifdef ENABLE_K10
+    uint8_t        TXP_Gain;            /* REG_36 gain from the factory calibration */
+#endif
     bool           FrequencyReverse;
 
     uint8_t        SCRAMBLING_TYPE;

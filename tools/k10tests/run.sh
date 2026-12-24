@@ -6,3 +6,5 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 cc -std=c2x -Wall -Wextra -Werror -IApp tools/k10tests/test_k10_bw.c App/app/k10_bw.c -o "$out/k10_bw"
 "$out/k10_bw"
+cc -std=c2x -Wall -Wextra -Werror -IApp tools/k10tests/test_k10_txpower.c App/app/k10_txpower.c -o "$out/k10_txpower"
+"$out/k10_txpower"
