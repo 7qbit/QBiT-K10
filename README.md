@@ -9,7 +9,7 @@ Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v1.1.0<F7`, the first stable release. It has been tested extensively on a real radio.
+Version `v1.1.1<F7`, stable. It has been tested on a real radio.
 Releases can transmit, see [Transmitting](#transmitting).
 
 **Help to make it better:** please test it, and report bugs, problems and wishes in the
@@ -41,6 +41,13 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 </p>
 
 ## Changelog
+
+### `v1.1.1<F7` (changes since `v1.1.0<F7`)
+
+- Transmit power now follows the factory calibration like the stock firmware: PA gain per band
+  and correct interpolation between the calibration frequencies. Before, both differed from stock
+  on 2 m and 70 cm.
+- RSSI and S-meter on the same scale as F4HWN on the K5 / K1
 
 ### `v1.1.0<F7` (changes since `v0.7.0<F7`)
 
@@ -161,7 +168,8 @@ on the K10, so the flash security registers are never written.
 | Live view in K5Viewer | tested; the viewer has no buttons for the new K10 keys |
 | Shortwave, typed entry, app installer | not yet confirmed |
 | Knobs, receive audio, power switch | open |
-| Transmit, GNSS; APRS, apps and Bluetooth of the `K10` preset | not tested |
+| Transmit on 2 m and 70 cm | tested; power and spectrum not measured |
+| GNSS; APRS, apps and Bluetooth of the `K10` preset | not tested |
 
 ## Transmitting
 
