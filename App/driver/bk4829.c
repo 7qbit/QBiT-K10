@@ -455,17 +455,12 @@ int8_t BK4819_GetRxGain_dB(void)
     return lnaShortTab[agcGainReg.lnaS] + lnaTab[agcGainReg.lna] + mixerTab[agcGainReg.mixer] + pgaTab[agcGainReg.pga];
 }
 
-#ifdef ENABLE_K10
-int16_t gK10RssiOffset = 160;      /* per band, from the stock calibration (radio.c) */
-#endif
 int16_t BK4819_GetRSSI_dBm(void)
 {
     uint16_t rssi = BK4819_GetRSSI();
-#ifdef ENABLE_K10
-    return (int16_t)((rssi / 2) - gK10RssiOffset);
-#else
-    return (rssi / 2) - 160;// - BK4819_GetRxGain_dB();
-#endif
+    /* Same scale as F4HWN on K5/K1 (offset 160 + dBmCorrTable). The K10 factory offsets
+     * (172..175) made the display 12..15 dB lower than other radios on the same signal. */
+    return (rssi / 2) - 160;
 }
 
 void BK4819_ToggleGpioOut(BK4819_GPIO_PIN_t Pin, bool bSet)
