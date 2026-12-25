@@ -162,7 +162,7 @@ static void DrawSWDigits(const char digits[8])
 // The five settings of A/B: the chosen one inverted, its value below each name
 static void DrawParamValues(void)
 {
-    static const char *const names[K10_SW_PARAMS] = { "BW", "STEP", "BFO", "SHIFT", "RIT" };
+    static const char *const names[K10_SW_PARAMS] = { "BW", "STEP", "BFO", "ATT", "SPD" };
     unsigned x = SIDE_W + 3u;
 
     for (unsigned i = 0; i < K10_SW_PARAMS; i++) {
@@ -177,7 +177,7 @@ static void DrawParamValues(void)
 
 static void DrawParamNames(void)
 {
-    static const char *const names[K10_SW_PARAMS] = { "BW", "STEP", "BFO", "SHIFT", "RIT" };
+    static const char *const names[K10_SW_PARAMS] = { "BW", "STEP", "BFO", "ATT", "SPD" };
     unsigned x = SIDE_W + 3u;
 
     for (unsigned i = 0; i < K10_SW_PARAMS; i++) {

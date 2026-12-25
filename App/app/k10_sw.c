@@ -20,6 +20,7 @@
 #include "app/generic.h"
 #include "app/k10_proto.h"
 #include "app/k10_sw.h"
+#include "app/k10_sw_rx.h"
 #include "audio.h"
 #include "driver/bk4819.h"
 #include "driver/py25q16.h"
@@ -61,14 +62,15 @@ static const uint32_t kBandStartHz[K10_SW_BANDS] = { 153000u, 1000000u, 6000000u
                                                      14200000u, 21200000u, 28500000u };
 static uint32_t       sBandHz[K10_SW_BANDS];
 
-// What A/B steps through; the three offsets are not saved
-enum { P_BW, P_STEP, P_BFO, P_SHIFT, P_RIT, P_COUNT };
+// What A/B steps through; BFO, ATT and SPD are not saved
+enum { P_BW, P_STEP, P_BFO, P_ATT, P_SPD, P_COUNT };
 #define PARAM_TICKS 20u                 // back to the frequency after 10 s
 
 static int8_t         sParam = -1;      // selected parameter, -1: the arrows tune
 static uint8_t        sParamTicks;
-static int16_t        sBfo, sRit;       // Hz, SSB and CW only; RIT is cleared by any retune
-static int16_t        sShift;           // kHz, tuning offset of the whole receiver
+static int16_t        sBfo;             // Hz, SSB and CW only
+static int8_t         sAtt = K10_SW_ATT_AUTO;
+static uint8_t        sAgcSpeed;
 static sw_record_t    sCfg;
 static bool           sLoaded;
 static bool           sRecall;         // next mode press goes back to lastSsb
@@ -138,12 +140,25 @@ static void set_bandwidth(void)
         SI4732_SetProperty(0x3102, (uint16_t)(0x0100u | sCfg.bwAm));    // with line noise filter
 }
 
+static void set_attenuation(void)
+{
+    uint8_t cmd[K10_SW_AGC_CMD_LEN];
+
+    K10_SW_AgcCommand(sAtt, cmd);
+    SI4732_Io(cmd, sizeof(cmd), NULL, 0, 20);
+}
+
+static void set_agc_speed(void)
+{
+    SI4732_SetProperty(K10_SW_PROP_AGC_RELEASE, K10_SW_AgcRelease(sAgcSpeed));
+}
+
 static void tune(void)
 {
     // CW is received as USB, tuned low so that the carrier becomes a tone
-    int32_t offset = (int32_t)sShift * 1000;
+    int32_t offset = 0;
     if (is_ssb())
-        offset += sBfo + sRit - (sCfg.mode == K10_SW_CW ? (int32_t)CW_PITCH_HZ : 0);
+        offset = sBfo - (sCfg.mode == K10_SW_CW ? (int32_t)CW_PITCH_HZ : 0);
     int32_t wanted = (int32_t)sCfg.hz + offset;
     if (wanted < (int32_t)SW_MIN_HZ)
         wanted = SW_MIN_HZ;
@@ -154,7 +169,7 @@ static void tune(void)
     uint8_t cmd[6] = { 0x40, 0x01, (uint8_t)(khz >> 8), (uint8_t)khz, 0, 0 };
 
     if (is_ssb()) {
-        SI4732_SetProperty(0x0100, (uint16_t)(int16_t)((int32_t)hz - (int32_t)khz * 1000));  // BFO
+        SI4732_SetProperty(0x0100, K10_SW_BfoProperty(hz, khz));
         cmd[1] = sCfg.mode == K10_SW_LSB ? 0x40 : 0x80;
         cmd[5] = khz >= 1800u;
     }
@@ -203,6 +218,8 @@ static void configure(void)
     }
     set_bandwidth();
     tune();
+    set_attenuation();
+    set_agc_speed();
 }
 
 void K10_SW_Start(void)
@@ -258,7 +275,6 @@ bool K10_SW_Select(bool shortwave)
 static void retune(uint32_t hz)
 {
     sCfg.hz = hz;
-    sRit = 0;
     if (sChip != CHIP_OFF)
         tune();
     changed();
@@ -286,22 +302,24 @@ void K10_SW_ParamText(unsigned i, char *out)
         break;
     }
     case P_BFO:
-    case P_RIT: {
-        const int v = i == P_BFO ? sBfo : sRit;
         if (!is_ssb())
             strcpy(out, "--");
-        else if (v)
-            sprintf(out, "%+d", v);
+        else if (sBfo)
+            sprintf(out, "%+d", sBfo);
         else
             strcpy(out, "0");
+        break;
+    case P_ATT:
+        if (sAtt == K10_SW_ATT_AUTO)
+            strcpy(out, "AGC");
+        else
+            sprintf(out, "%d", sAtt);
+        break;
+    default: {
+        static const char names[K10_SW_AGC_SPEEDS][5] = { "NORM", "FAST", "SLOW" };
+        strcpy(out, names[sAgcSpeed]);
         break;
     }
-    default:
-        if (sShift)
-            sprintf(out, "%+dk", sShift);
-        else
-            strcpy(out, "0");
-        break;
     }
 }
 
@@ -329,22 +347,23 @@ static void param_change(int direction)
             sCfg.stepAm = (uint8_t)((sCfg.stepAm + ARRAY_SIZE(kStepAm) + direction) % ARRAY_SIZE(kStepAm));
         break;
     case P_BFO:
-    case P_RIT:
         if (!is_ssb()) {
             gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;     // AM has no beat oscillator
             return;
         }
-        if (sParam == P_BFO)
-            sBfo = clamp16(sBfo + direction * 10 * boost, -2000, 2000);
-        else
-            sRit = clamp16(sRit + direction * 10 * boost, -2000, 2000);
+        sBfo = clamp16(sBfo + direction * 10 * boost, -2000, 2000);
         if (sChip != CHIP_OFF)
             tune();
         break;
-    default:
-        sShift = clamp16(sShift + direction * boost, -99, 99);
+    case P_ATT:
+        sAtt = (int8_t)clamp16(sAtt + direction * (boost > 1 ? 5 : 1), K10_SW_ATT_AUTO, K10_SW_ATT_MAX);
         if (sChip != CHIP_OFF)
-            tune();
+            set_attenuation();
+        break;
+    default:
+        sAgcSpeed = (uint8_t)((sAgcSpeed + K10_SW_AGC_SPEEDS + direction) % K10_SW_AGC_SPEEDS);
+        if (sChip != CHIP_OFF)
+            set_agc_speed();
         break;
     }
     changed();
