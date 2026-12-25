@@ -9,7 +9,7 @@ Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v1.1.1<F7`, stable. It has been tested on a real radio.
+Version `v1.2.0<F7`, stable. It has been tested on a real radio.
 Releases can transmit, see [Transmitting](#transmitting).
 
 **Help to make it better:** please test it, and report bugs, problems and wishes in the
@@ -41,6 +41,13 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 </p>
 
 ## Changelog
+
+### `v1.2.0<F7` (changes since `v1.1.1<F7`)
+
+- Shortwave: `ATT` on the A/B key: AGC (default) or a fixed gain step 0-37 with the AGC off
+- Shortwave: `SPD` sets the AGC release: `NORM`, `FAST`, `SLOW`
+- Shortwave: fixed the BFO sign. Fine tuning in SSB and CW ran backwards within each kHz
+- Shortwave: `RIT` and `SHIFT` removed, a receive-only radio does not need them
 
 ### `v1.1.1<F7` (changes since `v1.1.0<F7`)
 
@@ -128,7 +135,7 @@ flash the other firmware again through the bootloader (hold `PTT` at power-on).
 | side keys | `FM RADIO` / `SW RADIO` open their receiver; while the radio plays, both switch over | shortwave opens in AM, the first BAND press returns to the last SSB or CW mode |
 | BAND | next FM range: 64-108, 87.5-108, 76-108, 76-90, 64-76 MHz | next band tab: LW, MW, SW, 40m, 20m, 15m, 10m |
 | V/M | VFO / memory | modulation: AM, LSB, USB, CW |
-| A/B | - | setting: BW, STEP, BFO, SHIFT, RIT; arrows change it, EXIT or 10 s ends it |
+| A/B | - | setting: BW, STEP, BFO, ATT, SPD; arrows change it, EXIT or 10 s ends it |
 | `<` `>` | tune, faster when held | tune by the step, faster when held |
 | `*` | scan | step size (1 Hz to 9/10 kHz); decimal point while typing |
 | digits, including `0` | frequency / channel | frequency as shown: MHz, kHz, Hz |
@@ -168,14 +175,14 @@ on the K10, so the flash security registers are never written.
 | Live view in K5Viewer | tested; the viewer has no buttons for the new K10 keys |
 | Shortwave, typed entry, app installer | not yet confirmed |
 | Knobs, receive audio, power switch | open |
-| Transmit on 2 m and 70 cm | tested; power and spectrum not measured |
+| Transmit on 2 m and 70 cm | tested; power matches stock on one radio, harmonics not verified |
 | GNSS; APRS, apps and Bluetooth of the `K10` preset | not tested |
 
 ## Transmitting
 
 Since `v0.7.0<F7` the released builds can transmit. You need the licence for it, you are
-responsible for every transmission and must follow your local rules. Transmit power and
-spectrum have not been measured. With F Lock
+responsible for every transmission and must follow your local rules. Transmit power matched
+the stock firmware on one radio; harmonics have not been verified. With F Lock
 `DEFAULT` the K10 port transmits on 144-148 MHz and 430-440 MHz only. Widening this is not
 advised: the transmitter is not calibrated for other bands.
 
