@@ -42,6 +42,16 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 
 ## Changelog
 
+### `v1.3.0<F7` (changes since `v1.2.0<F7`)
+
+- Shortwave: LSB, USB, CW and AM each keep their own bandwidth; CW no longer changes that of SSB
+- Shortwave: `BW` is in order of width, right is wider
+- Shortwave: V/M always steps AM, LSB, USB, CW, without jumping to the last mode used
+- Shortwave: side band filter set to match the SSB bandwidth; the CW tone fits the 0.5 kHz filter
+- The level of the last reception stays visible: in the A / B view on the centre line with an
+  arrow to its VFO, on the S-meter screen below the needle
+- Smaller level and noise numbers in the A / B view and on the S-meter screen
+
 ### `v1.2.0<F7` (changes since `v1.1.1<F7`)
 
 - Shortwave: `ATT` on the A/B key: AGC (default) or a fixed gain step 0-37 with the AGC off
@@ -132,7 +142,7 @@ flash the other firmware again through the bootloader (hold `PTT` at power-on).
 |---|---|---|
 | `0` on the main screen | opens the radio as last used | |
 | `F` `0` or hold `0` | switch to shortwave | switch to FM |
-| side keys | `FM RADIO` / `SW RADIO` open their receiver; while the radio plays, both switch over | shortwave opens in AM, the first BAND press returns to the last SSB or CW mode |
+| side keys | `FM RADIO` / `SW RADIO` open their receiver; while the radio plays, both switch over | shortwave opens in AM |
 | BAND | next FM range: 64-108, 87.5-108, 76-108, 76-90, 64-76 MHz | next band tab: LW, MW, SW, 40m, 20m, 15m, 10m |
 | V/M | VFO / memory | modulation: AM, LSB, USB, CW |
 | A/B | - | setting: BW, STEP, BFO, ATT, SPD; arrows change it, EXIT or 10 s ends it |

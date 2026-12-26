@@ -2,19 +2,21 @@
 > ## Flash at your own risk
 > Back up your radio and keep the stock firmware before you flash it.
 
-**`v1.2.0<F7`.** Quansheng **UV-K10 Pro only**. Report bugs, problems and wishes in the
+**`v1.3.0<F7`.** Quansheng **UV-K10 Pro only**. Report bugs, problems and wishes in the
 [Discussions](https://github.com/7qbit/QBiT-K10/discussions) or as an
 [issue](https://github.com/7qbit/QBiT-K10/issues).
 
-## Changes since `v1.1.1<F7`
+## Changes since `v1.2.0<F7`
 
-- Shortwave: `ATT` on the A/B key: AGC (default) or a fixed gain step 0-37 with the AGC off
-- Shortwave: `SPD` sets the AGC release: `NORM`, `FAST`, `SLOW`
-- Shortwave: fixed the BFO sign. Fine tuning in SSB and CW ran backwards within each kHz
-- Shortwave: `RIT` and `SHIFT` removed, a receive-only radio does not need them
+- Shortwave: LSB, USB, CW and AM each keep their own bandwidth; CW no longer changes that of SSB
+- Shortwave: `BW` is in order of width, right is wider
+- Shortwave: V/M always steps AM, LSB, USB, CW, without jumping to the last mode used
+- Shortwave: side band filter set to match the SSB bandwidth; the CW tone fits the 0.5 kHz filter
+- The level of the last reception stays visible: in the A / B view on the centre line with an
+  arrow to its VFO, on the S-meter screen below the needle
+- Smaller level and noise numbers in the A / B view and on the S-meter screen
 
-The shortwave changes have had a short test on one radio; feedback with different HF antennas is
-welcome.
+Tested by the owner on one radio; feedback with different HF antennas is welcome.
 
 **This build can transmit.** F Lock `DEFAULT` allows 144-148 and 430-440 MHz only. Transmit power
 matched the stock firmware on one radio; harmonics have not been verified. Use it only with a
