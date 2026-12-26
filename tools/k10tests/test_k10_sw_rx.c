@@ -30,6 +30,23 @@ int main(void)
     assert((int16_t)K10_SW_BfoProperty(7099600u, 7100) == 400);
     assert((int16_t)K10_SW_BfoProperty(29999999u, 30000) == 1);
 
+    /* AM codes from 1 to 6 kHz, SSB codes from 0.5 to 4 kHz, both wrap */
+    static const uint8_t am[] = { 4, 5, 3, 6, 2, 1, 0 }, ssb[] = { 4, 5, 0, 1, 2, 3 };
+    for (unsigned i = 0; i < sizeof(am); i++) {
+        assert(K10_SW_BwNext(false, am[i], 1) == am[(i + 1) % sizeof(am)]);
+        assert(K10_SW_BwNext(false, am[(i + 1) % sizeof(am)], -1) == am[i]);
+    }
+    for (unsigned i = 0; i < sizeof(ssb); i++) {
+        assert(K10_SW_BwNext(true, ssb[i], 1) == ssb[(i + 1) % sizeof(ssb)]);
+        assert(K10_SW_BwNext(true, ssb[(i + 1) % sizeof(ssb)], -1) == ssb[i]);
+    }
+
+    assert(K10_SW_SsbMode(1) == 0x9011);        /* 2.2 kHz: low pass */
+    assert(K10_SW_SsbMode(4) == 0x9004);        /* 0.5 kHz: band pass */
+    assert(K10_SW_SsbMode(0) == 0x9000);
+    assert(K10_SW_CwPitch(4) < 500);
+    assert(K10_SW_CwPitch(5) == 700);
+
     puts("k10_sw_rx: ok");
     return 0;
 }

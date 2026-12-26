@@ -35,7 +35,6 @@
 #define SW_MAGIC       0x5Au
 #define SW_MIN_HZ      150000u
 #define SW_MAX_HZ      30000000u
-#define CW_PITCH_HZ    700u
 #define SAVE_DELAY     6u            // 3 s after the last change, in 500 ms ticks
 #define INVALID_TICKS  4u            // how long "INVALID" stays
 #define ENTRY_DIGITS   8u            // MM kkk hhh, which is the frequency in Hz
@@ -43,9 +42,10 @@
 
 typedef struct {
     uint8_t  magic, selected, mode;
-    uint8_t  stepAm, stepSsb, bwAm, bwSsb;
+    uint8_t  stepAm, stepSsb, bwAm, bwLsb;
     uint32_t hz;
-    uint8_t  lastSsb;            // last mode other than AM
+    uint8_t  reserved;           // keeps the older records readable
+    uint8_t  bwUsb, bwCw;        // added later: erased flash in older records
 } __attribute__((packed)) sw_record_t;
 
 typedef enum { CHIP_OFF, CHIP_AM, CHIP_SSB } chip_t;
@@ -53,8 +53,8 @@ typedef enum { CHIP_OFF, CHIP_AM, CHIP_SSB } chip_t;
 static const uint16_t kStepAm[]  = { 1000, 5000, 9000, 10000 };
 static const uint16_t kStepSsb[] = { 1, 10, 100, 500, 1000, 5000 };
 // filter codes of the chip: AM 0..6, SSB and CW 0..5
-static const char kBwAm[7][4]  = { "6k", "4k", "3k", "2k", "1k", "1.8", "2.5" };
-static const char kBwSsb[6][4] = { "1.2", "2.2", "3k", "4k", ".5k", "1k" };
+static const char kBwAm[K10_SW_BW_AM_CODES][4]  = { "6k", "4k", "3k", "2k", "1k", "1.8", "2.5" };
+static const char kBwSsb[K10_SW_BW_SSB_CODES][4] = { "1.2", "2.2", "3k", "4k", ".5k", "1k" };
 // Tabs of the bar, each from its start up to the next one: LW to 520 kHz, MW to 1.71 MHz,
 // SW to 7 MHz, then 40 m from 7, 20 m from 14, 15 m from 21 and 10 m from 28 MHz.
 // Frequency of a tab on first use; afterwards the one it was left on.
@@ -73,7 +73,6 @@ static int8_t         sAtt = K10_SW_ATT_AUTO;
 static uint8_t        sAgcSpeed;
 static sw_record_t    sCfg;
 static bool           sLoaded;
-static bool           sRecall;         // next mode press goes back to lastSsb
 static chip_t         sChip;
 static uint8_t        sSaveTicks;
 static uint8_t        sInvalidTicks;
@@ -83,6 +82,17 @@ static K10_SW_State_t sState;
 
 static bool is_ssb(void) { return sCfg.mode != K10_SW_AM; }
 
+// Every modulation keeps its own filter
+static uint8_t *bandwidth(void)
+{
+    switch (sCfg.mode) {
+    case K10_SW_LSB: return &sCfg.bwLsb;
+    case K10_SW_USB: return &sCfg.bwUsb;
+    case K10_SW_CW:  return &sCfg.bwCw;
+    default:         return &sCfg.bwAm;
+    }
+}
+
 static void load(void)
 {
     if (sLoaded)
@@ -91,11 +101,13 @@ static void load(void)
     PY25Q16_ReadBuffer(SW_ADDR, &sCfg, sizeof(sCfg));
     if (sCfg.magic != SW_MAGIC || sCfg.mode >= K10_SW_MODES || sCfg.stepAm >= ARRAY_SIZE(kStepAm)
         || sCfg.stepSsb >= ARRAY_SIZE(kStepSsb) || sCfg.bwAm >= ARRAY_SIZE(kBwAm)
-        || sCfg.bwSsb >= ARRAY_SIZE(kBwSsb) || sCfg.hz < SW_MIN_HZ || sCfg.hz > SW_MAX_HZ)
-        sCfg = (sw_record_t){ SW_MAGIC, 0, K10_SW_AM, 1, 2, 0, 1, 9650000u, K10_SW_USB };
-    // records written before lastSsb existed
-    if (sCfg.lastSsb == K10_SW_AM || sCfg.lastSsb >= K10_SW_MODES)
-        sCfg.lastSsb = sCfg.mode != K10_SW_AM ? sCfg.mode : K10_SW_USB;
+        || sCfg.bwLsb >= ARRAY_SIZE(kBwSsb) || sCfg.hz < SW_MIN_HZ || sCfg.hz > SW_MAX_HZ)
+        sCfg = (sw_record_t){ .magic = SW_MAGIC, .mode = K10_SW_AM, .stepAm = 1, .stepSsb = 2,
+                              .bwAm = 0, .bwLsb = 1, .hz = 9650000u, .bwUsb = 1, .bwCw = 5 };
+    if (sCfg.bwUsb >= ARRAY_SIZE(kBwSsb))
+        sCfg.bwUsb = 1;             // 2.2 kHz
+    if (sCfg.bwCw >= ARRAY_SIZE(kBwSsb))
+        sCfg.bwCw = 5;              // 1 kHz
 }
 
 static void changed(void)
@@ -122,7 +134,7 @@ const K10_SW_State_t *K10_SW_State(void)
     sState.hz        = sCfg.hz;
     sState.mode      = sCfg.mode;
     sState.stepHz    = is_ssb() ? kStepSsb[sCfg.stepSsb] : kStepAm[sCfg.stepAm];
-    sState.bandwidth = is_ssb() ? kBwSsb[sCfg.bwSsb] : kBwAm[sCfg.bwAm];
+    sState.bandwidth = is_ssb() ? kBwSsb[*bandwidth()] : kBwAm[*bandwidth()];
     return &sState;
 }
 
@@ -135,9 +147,9 @@ bool K10_SW_IsSelected(void)
 static void set_bandwidth(void)
 {
     if (is_ssb())
-        SI4732_SetProperty(0x0101, (uint16_t)(0x9010u | sCfg.bwSsb));   // AVC on, AFC off
+        SI4732_SetProperty(0x0101, K10_SW_SsbMode(*bandwidth()));
     else
-        SI4732_SetProperty(0x3102, (uint16_t)(0x0100u | sCfg.bwAm));    // with line noise filter
+        SI4732_SetProperty(0x3102, (uint16_t)(0x0100u | *bandwidth()));    // with line noise filter
 }
 
 static void set_attenuation(void)
@@ -158,7 +170,7 @@ static void tune(void)
     // CW is received as USB, tuned low so that the carrier becomes a tone
     int32_t offset = 0;
     if (is_ssb())
-        offset = sBfo - (sCfg.mode == K10_SW_CW ? (int32_t)CW_PITCH_HZ : 0);
+        offset = sBfo - (sCfg.mode == K10_SW_CW ? K10_SW_CwPitch(sCfg.bwCw) : 0);
     int32_t wanted = (int32_t)sCfg.hz + offset;
     if (wanted < (int32_t)SW_MIN_HZ)
         wanted = SW_MIN_HZ;
@@ -251,10 +263,7 @@ bool K10_SW_Choose(bool shortwave)
 void K10_SW_Enter(void)
 {
     load();
-    if (sCfg.mode != K10_SW_AM)
-        sCfg.lastSsb = sCfg.mode;
     sCfg.mode = K10_SW_AM;
-    sRecall = true;
 }
 
 bool K10_SW_Select(bool shortwave)
@@ -291,7 +300,7 @@ void K10_SW_ParamText(unsigned i, char *out)
     load();
     switch (i) {
     case P_BW:
-        strcpy(out, is_ssb() ? kBwSsb[sCfg.bwSsb] : kBwAm[sCfg.bwAm]);
+        strcpy(out, is_ssb() ? kBwSsb[*bandwidth()] : kBwAm[*bandwidth()]);
         break;
     case P_STEP: {
         const unsigned hz = is_ssb() ? kStepSsb[sCfg.stepSsb] : kStepAm[sCfg.stepAm];
@@ -334,11 +343,10 @@ static void param_change(int direction)
 
     switch (sParam) {
     case P_BW:
-        if (is_ssb())
-            sCfg.bwSsb = (uint8_t)((sCfg.bwSsb + ARRAY_SIZE(kBwSsb) + direction) % ARRAY_SIZE(kBwSsb));
-        else
-            sCfg.bwAm = (uint8_t)((sCfg.bwAm + ARRAY_SIZE(kBwAm) + direction) % ARRAY_SIZE(kBwAm));
+        *bandwidth() = K10_SW_BwNext(is_ssb(), *bandwidth(), direction);
         set_bandwidth();
+        if (sCfg.mode == K10_SW_CW && sChip != CHIP_OFF)
+            tune();                 // the pitch follows the filter
         break;
     case P_STEP:
         if (is_ssb())
@@ -479,13 +487,7 @@ static void type_digit(KEY_Code_t key)
 static void extra_key(KEY_Code_t key)
 {
     if (key == KEY_3) {
-        sCfg.mode = sRecall && sCfg.mode == K10_SW_AM ? sCfg.lastSsb
-                                                      : (uint8_t)((sCfg.mode + 1u) % K10_SW_MODES);
-        sRecall = false;
-        if (sCfg.mode != K10_SW_AM)
-            sCfg.lastSsb = sCfg.mode;
-        if (sCfg.mode == K10_SW_CW)
-            sCfg.bwSsb = 4;             // 500 Hz
+        sCfg.mode = (uint8_t)((sCfg.mode + 1u) % K10_SW_MODES);
         configure();
         changed();
     } else if (key == KEY_2) {
