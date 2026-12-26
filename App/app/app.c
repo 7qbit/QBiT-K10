@@ -61,6 +61,7 @@
 #include "app/k10_clock.h"
 #include "app/k10_proto.h"
 int16_t gK10VfoRssi[2] = { -200, -200 };
+K10_LastRx_t gK10LastRx;
 #include "driver/k10_ble.h"
 #include "app/k10_audio.h"
 #include "app/k10_aprs.h"
@@ -1928,13 +1929,23 @@ void APP_TimeSlice10ms(void)
     {
         static uint8_t div, show;
         if (++div >= 10) {                       /* 100 ms */
+            static int16_t previous;             /* 0: the sample before was not received */
+            const bool rx = FUNCTION_IsRx();
+
             div = 0;
+            if (!rx)
+                previous = 0;
             if (gCurrentFunction != FUNCTION_TRANSMIT && !gRxIdleMode && gRxVfo) {
                 const uint16_t raw = BK4819_GetRSSI();
                 if (raw > 20) {
                     const uint8_t v = (gRxVfo == &gEeprom.VfoInfo[1]) ? 1 : 0;
                     const int16_t d = (int16_t)(BK4819_GetRSSI_dBm() + dBmCorrTable[gRxVfo->Band]);
                     gK10VfoRssi[v] = (gK10VfoRssi[v] < -199) ? d : (int16_t)((gK10VfoRssi[v] * 3 + d) / 4);
+                    if (rx) {
+                        /* one sample late: the last one may already see the carrier gone */
+                        gK10LastRx = (K10_LastRx_t){ gRxVfo->pRX->Frequency, previous ? previous : d, v };
+                        previous = d;
+                    }
                 }
             }
             if (++show >= 5) {                   /* redraw twice a second */

@@ -32,6 +32,15 @@ void     APP_Update(void);
 void     APP_TimeSlice10ms(void);
 void     APP_TimeSlice500ms(void);
 bool     APP_IsScreenSaverDisplayed(void);
+#ifdef ENABLE_K10
+// Level of the last reception, shown after it has ended
+typedef struct {
+    uint32_t frequency;          // 0: nothing received yet
+    int16_t  dBm;
+    uint8_t  vfo;
+} K10_LastRx_t;
+extern K10_LastRx_t gK10LastRx;
+#endif
 void     APP_ModalBacklightTick(bool allowScreenSaver);
 void     APP_ModalScreenSaverExit(void);
 #ifdef ENABLE_FEAT_F4HWN_FULL_WATCH

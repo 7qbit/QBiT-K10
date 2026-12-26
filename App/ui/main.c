@@ -1090,13 +1090,23 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
         /* received signal, large, below the needle's pivot */
         sprintf(text, "%d", dBm);
         K10_Text(AM_CX - K10_TextWidth(text) / 2u, 40, text);
+    } else if (gK10LastRx.frequency == gRxVfo->pRX->Frequency) {
+        /* the same place, between two arrowheads: > -95 < */
+        sprintf(text, "%d", gK10LastRx.dBm);
+        const unsigned w = K10_TextWidth(text), x = AM_CX - w / 2u;
+
+        K10_Text(x, 40, text);
+        for (unsigned i = 0; i < 4; i++) {
+            K10_Fill(x - 7u + i, 40u + i, 1, 7u - 2u * i, K10_SET);
+            K10_Fill(x + w + 6u - i, 40u + i, 1, 7u - 2u * i, K10_SET);
+        }
     }
     /* noise floor: the last level seen while nothing was received, small, above the VFO bar */
     static int16_t noise = -200;
     if (!rx || noise == -200)
         noise = dBm;
     sprintf(text, "%d", noise);
-    K10_Text(2, 40, text);          /* the font of the A / B view */
+    GUI_DisplaySmallest(text, 2, 42, false, true);  /* as small as the scale above it */
 }
 #endif
 
@@ -1613,6 +1623,21 @@ static void UI_MAIN_DrawK10Badge(const char *text, unsigned line)
 
     K10_Fill(9, y, 4u * strlen(text) + 3u, 7, K10_SET);
     GUI_DisplaySmallest(text, 11, (uint8_t)(y + 1u), false, false);
+}
+
+// Centre line while idle: level of the last reception, the arrow points to its VFO
+static void UI_MAIN_DrawK10LastRx(void)
+{
+    if (gK10LastRx.frequency == 0 || gK10LastRx.frequency != gEeprom.VfoInfo[gK10LastRx.vfo].pRX->Frequency)
+        return;
+
+    for (unsigned i = 0; i < 4; i++)        // triangle, 7 x 4: up for A, down for B
+        K10_Fill(5u - i, gK10LastRx.vfo ? 29u - i : 26u + i, 2u * i + 1u, 1, K10_SET);
+
+    char text[8];
+    sprintf(text, "%d", gK10LastRx.dBm);
+    K10_Text(12, 24, text);
+    GUI_DisplaySmallest("dBm", (uint8_t)(14u + K10_TextWidth(text)), 25, false, true);
 }
 
 // Memory channel: house and name above, frequency below
@@ -2153,7 +2178,7 @@ void UI_DisplayMain(void)
                 sprintf(String, "%d", gK10VfoRssi[vfo_num]);
             else
                 strcpy(String, "---");
-            K10_Text(2, line * 8u + 8u, String);
+            GUI_DisplaySmallest(String, 2, (uint8_t)(line * 8u + 9u), false, true);  /* as the badge */
         }
 #endif
 
@@ -2845,6 +2870,7 @@ void UI_DisplayMain(void)
         /* A / B view idle: the clock, the left side stays for triple watch */
         if (!rx && !isMainOnly() && gCurrentFunction != FUNCTION_TRANSMIT && gKeypadLocked == 0) {
             center_line = CENTER_LINE_IN_USE;
+            UI_MAIN_DrawK10LastRx();
             /* local time HH:MM, right aligned (K1 APRS r85) */
             if (K10_Clock_Utc()) {          /* RTC (LSE), runs through power-off */
                 k10_tm_t tm;
