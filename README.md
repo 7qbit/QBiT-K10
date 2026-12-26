@@ -9,12 +9,44 @@ Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v1.2.0<F7`, stable. It has been tested on a real radio.
+Version `v1.4.0<F7`, stable. It has been tested on a real radio.
 Releases can transmit, see [Transmitting](#transmitting).
 
 **Help to make it better:** please test it, and report bugs, problems and wishes in the
 [Discussions](https://github.com/7qbit/QBiT-K10/discussions) or as an
 [issue](https://github.com/7qbit/QBiT-K10/issues).
+
+## Our philosophy
+
+QBiT-K10 is amateur radio firmware: it is made by and for radio amateurs and does what belongs to
+a radio. We work on the user interface and experience, using the room that open firmware gives to
+customise a handheld. The goal is not to turn the radio into something else just because it has a
+processor and a display. That programming got much faster with AI, so that work which used to take
+weeks now takes hours, does not mean a handheld radio should become a vacuum cleaner.
+
+We look forward to the opinions of interested radio amateurs in the communities.
+
+### A few lines from the AI
+
+*Written by Claude, the AI that helps to program this firmware.* I can write code quickly, but I do
+not hear the band. Whether a signal is readable, whether a key feels right and whether a feature is
+worth its flash memory is decided by the people who use the radio. Writing a function fast is not a
+reason to build it. And what has not been tried on a real radio, I call untested.
+
+## Rules and law
+
+- We follow the IARU regulations and band plans.
+- The laws of your country apply to everyone who uses this software and hardware. Know them and
+  follow them. Transmitting needs an amateur radio licence.
+- Receiving is not free everywhere either: find out what your country allows before you listen to
+  the air band or other services.
+- Do not unlock transmitting outside the amateur bands. The radio has no filters for those
+  frequencies: much of the energy goes into harmonics and spurious signals, very little reaches the
+  wanted frequency, you disturb others and you can damage the radio.
+
+> **Warning** (from the UV-K5 / K6 community, about transmitting out of band): *"Most of the radio's
+> TX energy is concentrated into the harmonics and other spurious carriers rather than within the
+> fundamental."*
 
 ## Hardware
 
@@ -41,6 +73,20 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 </p>
 
 ## Changelog
+
+### `v1.4.0<F7` (changes since `v1.3.0<F7`)
+
+- Scan (VFO and memory): `MENU` stays where the scan is, `EXIT` returns to where it started; a
+  smooth `SCAN` marker runs while it searches
+- Shortwave: hold `*` to search for stations over all bands. It stays 7 s on a station, the
+  arrows go on at once, `MENU` keeps the station and `EXIT` returns
+- Shortwave and FM: held arrows keep their pace, the step sets the speed
+- Shortwave: `SPD` shows `N`, `F` or `S`; changed settings are saved after 1 s
+- New start animation (power-on message mode) and a new voltage screen
+- Status bar with slightly lower symbols and a small battery percentage, blinking clock colon,
+  `DBM` behind the level, rounded dark boxes
+- System information: small tab names, voltage in the menu preview, credits under `ABOUT`
+- README: philosophy, rules and law, keeping forks open, thanks
 
 ### `v1.3.0<F7` (changes since `v1.2.0<F7`)
 
@@ -146,8 +192,8 @@ flash the other firmware again through the bootloader (hold `PTT` at power-on).
 | BAND | next FM range: 64-108, 87.5-108, 76-108, 76-90, 64-76 MHz | next band tab: LW, MW, SW, 40m, 20m, 15m, 10m |
 | V/M | VFO / memory | modulation: AM, LSB, USB, CW |
 | A/B | - | setting: BW, STEP, BFO, ATT, SPD; arrows change it, EXIT or 10 s ends it |
-| `<` `>` | tune, faster when held | tune by the step, faster when held |
-| `*` | scan | step size (1 Hz to 9/10 kHz); decimal point while typing |
+| `<` `>` | tune, repeats at the same pace when held | tune by the step, also repeats when held |
+| `*` | scan | step size (1 Hz to 9/10 kHz); decimal point while typing; hold to search for a station over all bands (EXIT returns, other keys stay) |
 | digits, including `0` | frequency / channel | frequency as shown: MHz, kHz, Hz |
 | MENU or `#` | confirm a short entry | confirm a short entry |
 | EXIT | cancel the entry / leave the radio | cancel the entry / leave the radio |
@@ -195,6 +241,38 @@ responsible for every transmission and must follow your local rules. Transmit po
 the stock firmware on one radio; harmonics have not been verified. With F Lock
 `DEFAULT` the K10 port transmits on 144-148 MHz and 430-440 MHz only. Widening this is not
 advised: the transmitter is not calibrated for other bands.
+
+## Keeping forks open
+
+This repository is a fork of the F4HWN custom firmware, which was a fork of the Egzumer custom
+firmware. F4HWN extends the work done for the UV-K5 V1, based on the DP32G030 MCU, and adapts it
+to the newer UV-K1 and UV-K5 V3 built around the PY32F071 MCU. It is the result of the joint work
+of @muzkr and @armel.
+
+A big thanks to DualTachyon, who paved the way by releasing the very first open-source firmware
+for the UV-K5 V1. None of this would have been possible without that initial work!
+
+**A note for developers who intend to fork this project**
+
+This firmware is distributed under the Apache 2.0 License, carrying forward the original
+copyright of DualTachyon, whose work laid the foundation for the UV-K5 open-source ecosystem. If
+you create a fork or a derived version, we strongly encourage you to keep your work open source.
+Keeping your fork open:
+
+- aligns with the intent and spirit of the Apache 2.0 License
+- supports the amateur-radio and embedded-development community
+- avoids unnecessary fragmentation
+- allows others to study, audit and improve the firmware
+
+It is also very much in line with the ham spirit: sharing knowledge, experimenting together and
+helping each other, rather than closing things off or claiming them as your own. Maintaining an
+open-source fork is the best way to help build a healthy and sustainable ecosystem for everyone.
+
+## Thanks
+
+Many thanks to various people: Muzkr, Mrkusypl, Andrej, Egzumer, OneOfEleven, DualTachyon,
+Mikhail, Manuel, @wagner, @Lohtse Shar, @Matoz, @Davide, @Ismo OH2FTG, @d1ced95 and others I
+forget.
 
 ## License
 
