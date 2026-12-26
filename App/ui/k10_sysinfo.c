@@ -13,6 +13,8 @@
  *     limitations under the License.
  */
 
+#include <string.h>
+
 #include "driver/st7565.h"
 #include "external/printf/printf.h"
 #include "helper/battery.h"
@@ -31,9 +33,15 @@ static void row(unsigned n, const char *label, const char *value)
     K10_Text(124u - K10_TextWidth(value), y, value);
 }
 
+// 3 x 5 pixel font
+static void tiny(unsigned x, unsigned y, const char *text)
+{
+    GUI_DisplaySmallest(text, (uint8_t)x, (uint8_t)y, false, true);
+}
+
 static void tabs(uint8_t active)
 {
-    unsigned x = 1;
+    const unsigned w = 128u / K10_SYSINFO_PAGES;
 
     // panel
     K10_Dots(0, 11, 128, false);
@@ -42,16 +50,12 @@ static void tabs(uint8_t active)
     K10_Dots(127, 11, 45, true);
 
     for (uint8_t i = 0; i < K10_SYSINFO_PAGES; i++) {
-        const unsigned w = K10_TextWidth(kTabs[i]) + 4u;
+        const unsigned width = strlen(kTabs[i]) * 4u - 1u;
+        const unsigned x = i * w + (w - width) / 2u;
 
-        K10_Text(x + 2u, 2, kTabs[i]);
-        if (i == active) {                  // open towards the panel
-            K10_Fill(x + 1u, 0, w - 2u, 1, K10_SET);
-            K10_Fill(x, 1, 1, 11, K10_SET);
-            K10_Fill(x + w - 1u, 1, 1, 11, K10_SET);
-            K10_Fill(x + 1u, 11, w - 2u, 1, K10_CLEAR);
-        }
-        x += w;
+        tiny(x, 3, kTabs[i]);
+        if (i == active)
+            K10_Box(x - 3u, 1, width + 6u, 9, K10_XOR);
     }
 }
 
@@ -66,16 +70,15 @@ void UI_K10_DrawSysInfo(uint8_t page)
     case 0:
         row(0, "Name", K10_FIRMWARE_NAME);
         row(1, "Version", K10_BLE_VERSION);
-        row(2, "Base", "F4HWN " VERSION_STRING_2);
 #ifdef K10_CALLSIGN
-        row(3, "Call", K10_CALLSIGN);
+        row(2, "Call", K10_CALLSIGN);
 #endif
         break;
     case 1:
         row(0, "By", "7qbit");
-        row(1, "Fork of", "F4HWN");
-        row(2, "K10 port", "f0c");
-        row(3, "License", "Apache-2.0");
+        row(1, "License", "Apache-2.0");
+        tiny(4, 37, "FORK OF F4HWN, K10 PORT F0C");
+        tiny(4, 46, "BASED ON F4HWN " VERSION_STRING_2);
         break;
     case 2:
         row(0, "Date", BuildDate);

@@ -80,6 +80,9 @@
 #include "helper/boot.h"
 
 #include "ui/lock.h"
+#ifdef ENABLE_K10
+#include "ui/k10_boot.h"
+#endif
 #include "ui/welcome.h"
 #include "ui/menu.h"
 
@@ -277,8 +280,21 @@ void Main(void)
         if (gEeprom.POWER_ON_DISPLAY_MODE != POWER_ON_DISPLAY_MODE_NONE)
 #endif
         {   // 2.55 second boot-up screen
+#ifdef ENABLE_K10
+            const bool animate = gEeprom.POWER_ON_DISPLAY_MODE == POWER_ON_DISPLAY_MODE_MESSAGE;
+            unsigned drawn = 0;
+            if (animate)
+                boot_counter_10ms = K10_BOOT_TICKS;     // full length, whatever start-up took
+#endif
             while (boot_counter_10ms > 0)
             {
+#ifdef ENABLE_K10
+                const unsigned tick = K10_BOOT_TICKS - boot_counter_10ms;
+                if (animate && tick >= drawn + 4u) {    // 25 frames per second at most
+                    drawn = tick;
+                    UI_K10_BootFrame(tick);
+                }
+#endif
                 if (KEYBOARD_Poll() != KEY_INVALID)
                 {   // halt boot beeps
                     boot_counter_10ms = 0;

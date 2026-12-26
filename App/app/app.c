@@ -62,6 +62,8 @@
 #include "app/k10_proto.h"
 int16_t gK10VfoRssi[2] = { -200, -200 };
 K10_LastRx_t gK10LastRx;
+bool         gK10ColonOn = true;
+uint16_t     gK10Ticks;
 #include "driver/k10_ble.h"
 #include "app/k10_audio.h"
 #include "app/k10_aprs.h"
@@ -1922,6 +1924,11 @@ void APP_TimeSlice10ms(void)
 #ifdef ENABLE_K10
     BOARD_K10_PowerPoll10ms();
     K10_GPS_Service10ms();
+    K10_SW_Service10ms();
+    // the scan marker moves smoothly, also between two scan steps
+    if (++gK10Ticks % 5u == 0 && gScanStateDir != SCAN_OFF &&
+        gScreenToDisplay == DISPLAY_MAIN && !FUNCTION_IsRx())
+        gUpdateDisplay = true;
 
 
     /* dual watch: remember the level of whichever channel is being listened to
@@ -2226,6 +2233,9 @@ void APP_TimeSlice500ms(void)
 #ifdef ENABLE_K10
     K10_Clock_Tick500ms();
     K10_PROTO_Tick500ms();
+    gK10ColonOn = !gK10ColonOn;
+    if (gScreenToDisplay == DISPLAY_MAIN && K10_Clock_Utc() && !FUNCTION_IsRx())
+        gUpdateDisplay = true;
 #endif
 #ifdef ENABLE_FEAT_F4HWN_ACTION_PICKER
     if (gActionPickerKey != 0 && gActionPickerTimeout_500ms > 0 &&

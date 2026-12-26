@@ -18,6 +18,10 @@
 
 #include <string.h>
 
+#ifdef ENABLE_K10
+#include "app/app.h"
+#endif
+
 #include "app/fm.h"
 #include "driver/bk1080.h"
 #include "driver/st7565.h"
@@ -41,7 +45,7 @@ static void DrawHeader(const char *title, const char *detail)
 {
     K10_Text(2, 1, title);
     K10_Text(126u - K10_TextWidth(detail), 1, detail);
-    K10_Fill(0, 0, 128, 9, K10_XOR);
+    K10_Box(0, 0, 128, 9, K10_XOR);
 }
 
 // 3 x 5 pixel font of the shortwave screen: light, so tabs and labels stay calm
@@ -59,7 +63,7 @@ static void Tiny(unsigned x, unsigned y, const char *text)
 // Inverted pill exactly around a tiny text of `chars` characters at x, y (text rows y..y+4)
 static void Pill(unsigned x, unsigned y, unsigned width)
 {
-    K10_Fill(x - 2u, y - 1u, width + 4u, 7, K10_XOR);
+    K10_Box(x - 2u, y - 1u, width + 4u, 7, K10_XOR);
 }
 
 // Tab bar across the top: `count` equal tabs, the active one inverted
@@ -94,7 +98,7 @@ static void DrawSideColumn(const char *const *names, unsigned count, unsigned ac
 static void DrawInvalid(unsigned dx)
 {
     K10_TextBold(43u + dx, 20, "INVALID");
-    K10_Fill(30u + dx, 17, 68, 13, K10_XOR);
+    K10_Box(30u + dx, 17, 68, 13, K10_XOR);
 }
 
 // frame marks around the frequency, from x0 to the right edge
@@ -115,7 +119,7 @@ static void DrawInfo(unsigned x0, const char *left, const char *detail, const ch
     K10_Text(x0, 33, left);
     K10_Text(x - 4u - K10_TextWidth(detail), 33, detail);
     K10_Text(x + 2u, 33, badge);
-    K10_Fill(x, 32, 128u - x, 9, K10_XOR);
+    K10_Box(x, 32, 128u - x, 9, K10_XOR);
 }
 
 // Tuning dial: 1 MHz ticks, labels every 10 MHz, dots for stored stations
@@ -160,10 +164,13 @@ static void DrawSWDigits(const char digits[8])
 }
 
 // The five settings of A/B: the chosen one inverted, its value below each name
+#define PARAM_X   (SIDE_W + 3u)
+#define PARAM_GAP 8u
+
 static void DrawParamValues(void)
 {
     static const char *const names[K10_SW_PARAMS] = { "BW", "STEP", "BFO", "ATT", "SPD" };
-    unsigned x = SIDE_W + 3u;
+    unsigned x = PARAM_X;
 
     for (unsigned i = 0; i < K10_SW_PARAMS; i++) {
         char value[10];
@@ -171,14 +178,14 @@ static void DrawParamValues(void)
 
         K10_SW_ParamText(i, value);
         Tiny(x + tw / 2u - TinyWidth(value) / 2u, 41, value);
-        x += tw + 8u;
+        x += tw + PARAM_GAP;
     }
 }
 
 static void DrawParamNames(void)
 {
     static const char *const names[K10_SW_PARAMS] = { "BW", "STEP", "BFO", "ATT", "SPD" };
-    unsigned x = SIDE_W + 3u;
+    unsigned x = PARAM_X;
 
     for (unsigned i = 0; i < K10_SW_PARAMS; i++) {
         const unsigned tw = TinyWidth(names[i]);
@@ -186,7 +193,7 @@ static void DrawParamNames(void)
         Tiny(x, 33, names[i]);
         if ((int)i == K10_SW_Param())
             Pill(x, 33, tw);
-        x += tw + 8u;
+        x += tw + PARAM_GAP;
     }
 }
 
@@ -204,6 +211,15 @@ static void DrawMeter(void)
     DrawParamValues();
     K10_Dots(SIDE_W + 3u, 47, 103, false);
     sprintf(text, "S%u N%u", sw->rssi, sw->snr);
+    if (K10_SW_SeekFound()) {
+        strcpy(text, "FOUND");
+    } else if (K10_SW_Seeking()) {          // one, two, three marks, 300 ms each
+        const unsigned marks = gK10Ticks / 30u % 3u + 1u;
+
+        strcpy(text, "SEEK ");
+        memset(text + 5, K10_SW_Seeking() > 0 ? '>' : '<', marks);
+        text[5 + marks] = '\0';
+    }
     Tiny(SIDE_W + 80u, 50, text);
     K10_Segments(SIDE_W + 3u, 49, 74, 6, sw->rssi >= 80 ? 100 : sw->rssi * 100u / 80u);
 }

@@ -574,12 +574,6 @@ static void Key_UP_DOWN(uint8_t state, int8_t Step)
     }
 #endif
 
-#ifdef ENABLE_K10
-    // holding the key speeds up: 0.1, 0.5, then 1 MHz per repeat
-    static uint8_t repeats;
-    repeats = state == BUTTON_EVENT_PRESSED ? 0 : repeats + (repeats < 255);
-    Step *= repeats > 25 ? 10 : repeats > 8 ? 5 : 1;
-#endif
 
     if (gAskToSave) {
         gRequestDisplayScreen = DISPLAY_FM;

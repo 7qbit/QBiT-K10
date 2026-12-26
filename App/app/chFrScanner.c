@@ -919,6 +919,13 @@ void CHFRSCANNER_Found(void)
     gScanKeepResult = true;
 }
 
+void CHFRSCANNER_KeepCurrent(void)
+{
+    lastFoundFrqOrChan = IS_MR_CHANNEL(gRxVfo->CHANNEL_SAVE) ? gRxVfo->CHANNEL_SAVE
+                                                             : gRxVfo->freq_config_RX.Frequency;
+    gScanKeepResult = true;
+}
+
 void CHFRSCANNER_Stop(void)
 {
     if(initialCROSS_BAND_RX_TX != CROSS_BAND_OFF) {

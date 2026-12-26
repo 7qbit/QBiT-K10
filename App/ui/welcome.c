@@ -26,6 +26,10 @@
 #include "settings.h"
 #include "misc.h"
 #include "ui/helper.h"
+#ifdef ENABLE_K10
+#include "ui/k10_boot.h"
+#include "ui/k10_gfx.h"
+#endif
 #include "ui/welcome.h"
 #include "ui/status.h"
 #include "version.h"
@@ -264,6 +268,23 @@ void UI_DisplayWelcome(void)
         UI_LoadLogo();
     }
 #endif
+#ifdef ENABLE_K10
+    else if (gEeprom.POWER_ON_DISPLAY_MODE == POWER_ON_DISPLAY_MODE_MESSAGE) {
+        UI_K10_BootFrame(0);        // main() runs the rest of the animation
+    }
+    else if (gEeprom.POWER_ON_DISPLAY_MODE == POWER_ON_DISPLAY_MODE_VOLTAGE) {
+        static const char version[] = "v" K10_BLE_VERSION;
+        char volts[16];
+
+        sprintf(volts, "%u.%02uV %u%%",
+                gBatteryVoltageAverage / 100,
+                gBatteryVoltageAverage % 100,
+                BATTERY_VoltsToPercent(gBatteryVoltageAverage));
+        UI_PrintString(volts, 0, 127, 1, 8);
+        K10_TextBold(64u - K10_TextWidth(K10_FIRMWARE_NAME) / 2u, 30, K10_FIRMWARE_NAME);
+        K10_Text(64u - K10_TextWidth(version) / 2u, 42, version);
+    }
+#endif
     else {
         char WelcomeString0[17];
         char WelcomeString1[17];
@@ -318,17 +339,8 @@ void UI_DisplayWelcome(void)
             }
         }
 
-#ifdef ENABLE_K10
-        if (gEeprom.POWER_ON_DISPLAY_MODE == POWER_ON_DISPLAY_MODE_VOLTAGE) {
-            /* voltage screen: a little smaller, above the name capsule */
-            UI_PrintStringSmallBold(WelcomeString0, 0, 127, 1);
-            UI_PrintString(WelcomeString1, 0, 127, 2, 8);
-        } else
-#endif
-        {
-            UI_PrintString(WelcomeString0, 0, 127, 0, 10);
-            UI_PrintString(WelcomeString1, 0, 127, 2, 10);
-        }
+        UI_PrintString(WelcomeString0, 0, 127, 0, 10);
+        UI_PrintString(WelcomeString1, 0, 127, 2, 10);
 
 #ifdef ENABLE_FEAT_F4HWN
 #ifdef ENABLE_K10
@@ -384,9 +396,7 @@ void UI_DisplayWelcome(void)
         #endif
         */
 
-#ifdef ENABLE_K10
-        UI_PrintStringSmallNormal("Based on F4HWN", 0, 127, 6);
-#else
+#ifndef ENABLE_K10
         sprintf(WelcomeString3, "%s Edition", Edition);
         UI_PrintStringSmallNormal(WelcomeString3, 0, 127, 6);
 #endif

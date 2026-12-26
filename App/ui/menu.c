@@ -1560,11 +1560,21 @@ void UI_DisplayMenu(void)
                 // Page 0: firmware identity.
 #ifdef ENABLE_FEAT_F4HWN
 #ifdef ENABLE_K10
-                strcpy(String, K10_FIRMWARE_NAME "\nv" K10_BLE_VERSION);
+                static const char version[] = "v" K10_BLE_VERSION;
+                const unsigned centre = (menu_item_x1 + menu_item_x2) / 2u;
+                char volts[8];
+
+                sprintf(volts, "%u.%02uV", gBatteryVoltageAverage / 100, gBatteryVoltageAverage % 100);
+                K10_Text(centre - K10_TextWidth(K10_FIRMWARE_NAME) / 2u, 16, K10_FIRMWARE_NAME);
+                GUI_DisplaySmallest(version, (uint8_t)(centre - strlen(version) * 2u), 27, false, true);
+                const unsigned x = centre - K10_TextWidth(volts) / 2u;
+                K10_Text(x, 40, volts);
+                K10_Box(x - 3u, 39, K10_TextWidth(volts) + 6u, 9, K10_XOR);
+                already_printed = true;
 #else
                 sprintf(String, "%s\n%s", AUTHOR_STRING_2, DISPLAY_VERSION_STRING_2);
-#endif
                 UI_PrintStringSmallNormal(Edition, menu_item_x1 - 1, menu_item_x2, 6);
+#endif
 #ifdef ENABLE_FEAT_F4HWN_MULTIBOOT
                 /* Two 3x5 inverse-capsule labels on one line (scan-list "label"
                  * style): the running firmware slot (M = Main) and the active

@@ -40,6 +40,8 @@ typedef struct {
     uint8_t  vfo;
 } K10_LastRx_t;
 extern K10_LastRx_t gK10LastRx;
+extern uint16_t     gK10Ticks;       // 10 ms, drives the running animations
+extern bool         gK10ColonOn;     // colon of the clock
 #endif
 void     APP_ModalBacklightTick(bool allowScreenSaver);
 void     APP_ModalScreenSaverExit(void);

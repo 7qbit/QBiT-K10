@@ -35,10 +35,9 @@
 #define SW_MAGIC       0x5Au
 #define SW_MIN_HZ      150000u
 #define SW_MAX_HZ      30000000u
-#define SAVE_DELAY     6u            // 3 s after the last change, in 500 ms ticks
+#define SAVE_DELAY     2u            // 1 s after the last change, in 500 ms ticks
 #define INVALID_TICKS  4u            // how long "INVALID" stays
 #define ENTRY_DIGITS   8u            // MM kkk hhh, which is the frequency in Hz
-#define MAX_BOOSTED_HZ 100000u       // fastest scrolling per key repeat
 
 typedef struct {
     uint8_t  magic, selected, mode;
@@ -77,6 +76,12 @@ static chip_t         sChip;
 static uint8_t        sSaveTicks;
 static uint8_t        sInvalidTicks;
 static uint8_t        sRepeats;       // of a held arrow key
+static int8_t         sSeek;            // search direction, 0: off
+static uint8_t        sSeekTicks;       // until the level of the step is read
+static uint8_t        sSeekFloor;       // running noise level
+static uint32_t       sSeekOrigin;
+static uint16_t       sSeekHold;        // rest of the stay on a station, 10 ms
+static bool           sSeekLeaving;     // still on the station just left
 static uint32_t       sTuned;         // chip frequency and sideband last sent
 static K10_SW_State_t sState;
 
@@ -243,6 +248,7 @@ void K10_SW_Start(void)
 
 void K10_SW_Stop(void)
 {
+    sSeek = 0;                          // the chip is powered down, nothing to unmute
     if (sChip != CHIP_OFF)
         SI4732_PowerDown();
     sChip = CHIP_OFF;
@@ -325,7 +331,7 @@ void K10_SW_ParamText(unsigned i, char *out)
             sprintf(out, "%d", sAtt);
         break;
     default: {
-        static const char names[K10_SW_AGC_SPEEDS][5] = { "NORM", "FAST", "SLOW" };
+        static const char names[K10_SW_AGC_SPEEDS][2] = { "N", "F", "S" };
         strcpy(out, names[sAgcSpeed]);
         break;
     }
@@ -379,11 +385,7 @@ static void param_change(int direction)
 
 static void step(int direction)
 {
-    // holding the key speeds up
-    const uint32_t boost = sRepeats > 40 ? 1000u : sRepeats > 20 ? 100u : sRepeats > 8 ? 10u : 1u;
-    uint32_t size = boost * (is_ssb() ? kStepSsb[sCfg.stepSsb] : kStepAm[sCfg.stepAm]);
-    if (size > MAX_BOOSTED_HZ)
-        size = MAX_BOOSTED_HZ;
+    const uint32_t size = is_ssb() ? kStepSsb[sCfg.stepSsb] : kStepAm[sCfg.stepAm];
     uint32_t hz = sCfg.hz;
 
     // snap to the step grid, wrap at the ends
@@ -396,6 +398,117 @@ static void step(int direction)
     else if (hz > SW_MAX_HZ)
         hz = SW_MIN_HZ;
     retune(hz);
+}
+
+// Station search over the whole range, one STEP (at least 1 kHz) at a time. The band
+// tab follows the frequency. A station is played for 7 s, then the search goes on; the
+// arrows go on at once. EXIT returns to where it started, any other key stays.
+#define SEEK_SETTLE     10u             // 100 ms for the chip to settle
+#define SEEK_HOLD       700u            // 7 s
+#define SEEK_MIN_HZ     1000u
+#define SEEK_SNR        5u              // dB, a clear carrier
+#define SEEK_ABOVE      10u             // dBuV over the noise level
+#define PROP_RX_MUTE    0x4001u
+
+static void seek_next(void)
+{
+    uint32_t size = is_ssb() ? kStepSsb[sCfg.stepSsb] : kStepAm[sCfg.stepAm];
+    uint32_t hz = sCfg.hz;
+
+    if (size < SEEK_MIN_HZ)
+        size = SEEK_MIN_HZ;
+    if (sSeek > 0) {
+        hz = (hz / size + 1u) * size;
+        if (hz > SW_MAX_HZ)
+            hz = SW_MIN_HZ;
+    } else {
+        hz = (hz % size) ? (hz / size) * size : hz - size;
+        if (hz < SW_MIN_HZ || hz > sCfg.hz)
+            hz = SW_MAX_HZ;
+    }
+    retune(hz);
+    sSeekTicks = SEEK_SETTLE;
+}
+
+static void seek_start(void)
+{
+    if (sChip == CHIP_OFF)
+        return;
+    sSeek = 1;
+    sSeekFloor = sState.rssi;
+    sSeekOrigin = sCfg.hz;
+    sSeekHold = 0;
+    sSeekLeaving = false;
+    sParam = -1;
+    gInputBoxIndex = 0;
+    SI4732_SetProperty(PROP_RX_MUTE, 3);
+    seek_next();
+}
+
+// from a station back to searching
+static void seek_resume(void)
+{
+    sSeekHold = 0;
+    sSeekLeaving = true;
+    if (sChip != CHIP_OFF)
+        SI4732_SetProperty(PROP_RX_MUTE, 3);
+    seek_next();
+}
+
+static void seek_stop(bool back)
+{
+    sSeek = 0;
+    sSeekHold = 0;
+    if (back)
+        retune(sSeekOrigin);
+    if (sChip != CHIP_OFF)
+        SI4732_SetProperty(PROP_RX_MUTE, 0);
+    gUpdateDisplay = true;
+}
+
+bool K10_SW_SeekFound(void)
+{
+    return sSeek && sSeekHold;
+}
+
+int K10_SW_Seeking(void)
+{
+    return sSeek;
+}
+
+void K10_SW_Service10ms(void)
+{
+    static const uint8_t rsqAm[2] = { 0x43, 0x01 };
+    uint8_t reply[6];
+
+    if (!sSeek)
+        return;
+    if (gScreenToDisplay != DISPLAY_FM || sChip == CHIP_OFF) {
+        seek_stop(false);
+        return;
+    }
+    if (sSeekHold) {
+        if (--sSeekHold == 0)
+            seek_resume();
+        return;
+    }
+    if (--sSeekTicks)
+        return;
+    if (SI4732_Io(rsqAm, sizeof(rsqAm), reply, sizeof(reply), 20)) {
+        sState.rssi = reply[4];
+        sState.snr  = reply[5];
+        const bool found = sState.snr >= SEEK_SNR || sState.rssi >= sSeekFloor + SEEK_ABOVE;
+
+        if (found && !sSeekLeaving) {
+            sSeekHold = SEEK_HOLD;
+            SI4732_SetProperty(PROP_RX_MUTE, 0);
+            gUpdateDisplay = true;
+            return;
+        }
+        sSeekLeaving = sSeekLeaving && found;     // a wide signal counts once
+        sSeekFloor = (uint8_t)((sSeekFloor * 7u + sState.rssi + 4u) / 8u);
+    }
+    seek_next();
 }
 
 unsigned K10_SW_Band(void)
@@ -506,6 +619,28 @@ void K10_SW_ProcessKeys(KEY_Code_t key, bool pressed, bool held, bool extraKey)
         sParamTicks = PARAM_TICKS;
     if (key == KEY_PTT) {
         GENERIC_Key_PTT(pressed);
+        return;
+    }
+    static bool swallow;                // the rest of the press that ended a search
+    if (swallow) {
+        if (!pressed)
+            swallow = false;
+        return;
+    }
+    if (sSeek && pressed && !held) {
+        if ((key == KEY_UP || key == KEY_DOWN) && !extraKey) {
+            sSeek = key == KEY_UP ? 1 : -1;
+            if (sSeekHold)
+                seek_resume();
+        } else
+            seek_stop(key == KEY_EXIT && !extraKey);
+        gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
+        swallow = true;
+        return;
+    }
+    if (key == KEY_STAR && !extraKey && pressed && held && !gInputBoxIndex) {
+        if (!sSeek)
+            seek_start();
         return;
     }
     if ((key == KEY_UP || key == KEY_DOWN) && !extraKey) {

@@ -1044,13 +1044,33 @@ static void am_line(int x0, int y0, int x1, int y1, bool dotted)
     }
 }
 
+// received level below the needle: the number, the unit small right after it
+static void am_level(unsigned x, const char *number)
+{
+    K10_Text(x, 40, number);
+    GUI_DisplaySmallest("DBM", (uint8_t)(x + K10_TextWidth(number) + 2u), 42, false, true);
+}
+
+// "SCAN" and a block running in the scan direction, one pixel every 40 ms
+static void UI_MAIN_DrawK10Scan(unsigned x, unsigned y, unsigned track)
+{
+    const unsigned run = track - 12u;
+    unsigned at = (gK10Ticks / 4u) % run;
+
+    if (gScanStateDir == SCAN_REV)
+        at = run - 1u - at;
+    GUI_DisplaySmallest("SCAN", (uint8_t)x, (uint8_t)(y + 1u), false, true);
+    K10_Dots(x + 20u, y + 3u, track, false);
+    K10_Box(x + 20u + at, y + 1u, 12, 5, K10_SET);
+}
+
 static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9, bool rx)
 {
     static const struct { uint16_t f; const char *label; } ticks[] = {
         { 0, "1" }, { 136, "3" }, { 273, "5" }, { 409, "7" }, { 545, "9" },
         { 773, "20" }, { 1000, "40" },
     };
-    char text[8];
+    char text[12];
     int x0, y0, x1, y1;
 
     K10_Fill(0, 16, 128, 31, K10_CLEAR);
@@ -1089,13 +1109,15 @@ static void UI_MAIN_DrawAnalogMeter(int16_t dBm, uint8_t sLevel, uint8_t overS9,
         K10_Text(127u - K10_TextWidth(text), 17, text);
         /* received signal, large, below the needle's pivot */
         sprintf(text, "%d", dBm);
-        K10_Text(AM_CX - K10_TextWidth(text) / 2u, 40, text);
+        am_level(AM_CX - (K10_TextWidth(text) + 12u) / 2u, text);
+    } else if (gScanStateDir != SCAN_OFF) {
+        UI_MAIN_DrawK10Scan(28, 40, 52);
     } else if (gK10LastRx.frequency == gRxVfo->pRX->Frequency) {
         /* the same place, between two arrowheads: > -95 < */
         sprintf(text, "%d", gK10LastRx.dBm);
-        const unsigned w = K10_TextWidth(text), x = AM_CX - w / 2u;
+        const unsigned w = K10_TextWidth(text) + 12u, x = AM_CX - w / 2u;    // with DBM
 
-        K10_Text(x, 40, text);
+        am_level(x, text);
         for (unsigned i = 0; i < 4; i++) {
             K10_Fill(x - 7u + i, 40u + i, 1, 7u - 2u * i, K10_SET);
             K10_Fill(x + w + 6u - i, 40u + i, 1, 7u - 2u * i, K10_SET);
@@ -1273,7 +1295,12 @@ void DisplayRSSIBar(const bool now)
         sprintf(str, "%d", display_rssi_dBm);
         K10_Text(2, line * 8u, str);
 #else
-        sprintf(str, "% 4d %s", display_rssi_dBm, "dBm");
+        sprintf(str, "% 4d %s", display_rssi_dBm,
+#ifdef ENABLE_K10
+                "DBM");
+#else
+                "dBm");
+#endif
         GUI_DisplaySmallest(str, 2, MAIN_CENTER_LN(41, 25), false, true);
 #endif
     }
@@ -1621,7 +1648,7 @@ static void UI_MAIN_DrawK10Badge(const char *text, unsigned line)
 {
     const unsigned y = line * 8u;
 
-    K10_Fill(9, y, 4u * strlen(text) + 3u, 7, K10_SET);
+    K10_Box(9, y, 4u * strlen(text) + 3u, 7, K10_SET);
     GUI_DisplaySmallest(text, 11, (uint8_t)(y + 1u), false, false);
 }
 
@@ -1637,7 +1664,7 @@ static void UI_MAIN_DrawK10LastRx(void)
     char text[8];
     sprintf(text, "%d", gK10LastRx.dBm);
     K10_Text(12, 24, text);
-    GUI_DisplaySmallest("dBm", (uint8_t)(14u + K10_TextWidth(text)), 25, false, true);
+    GUI_DisplaySmallest("DBM", (uint8_t)(14u + K10_TextWidth(text)), 25, false, true);
 }
 
 // Memory channel: house and name above, frequency below
@@ -2870,12 +2897,15 @@ void UI_DisplayMain(void)
         /* A / B view idle: the clock, the left side stays for triple watch */
         if (!rx && !isMainOnly() && gCurrentFunction != FUNCTION_TRANSMIT && gKeypadLocked == 0) {
             center_line = CENTER_LINE_IN_USE;
-            UI_MAIN_DrawK10LastRx();
+            if (gScanStateDir != SCAN_OFF)
+                UI_MAIN_DrawK10Scan(2, 24, 56);
+            else
+                UI_MAIN_DrawK10LastRx();
             /* local time HH:MM, right aligned (K1 APRS r85) */
             if (K10_Clock_Utc()) {          /* RTC (LSE), runs through power-off */
                 k10_tm_t tm;
                 K10_Clock_Split(K10_Clock_Local(), &tm);
-                sprintf(String, "%02u:%02u", tm.hour, tm.min);
+                sprintf(String, "%02u%c%02u", tm.hour, gK10ColonOn ? ':' : ' ', tm.min);
                 K10_Text(LCD_WIDTH - K10_TextWidth(String) - 1u, 24, String);
             }
         }

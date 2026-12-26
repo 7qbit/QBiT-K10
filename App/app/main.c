@@ -852,6 +852,9 @@ static void MAIN_Key_MENU(bool bKeyPressed, bool bKeyHeld)
 
         if (bFlag) {
             if (gScanStateDir != SCAN_OFF) {
+#ifdef ENABLE_K10
+                CHFRSCANNER_KeepCurrent();
+#endif
                 CHFRSCANNER_Stop();
                 return;
             }

@@ -45,6 +45,13 @@ void K10_Fill(unsigned x, unsigned y, unsigned w, unsigned h, K10_Ink_t ink)
             K10_Pixel(x + i, y + j, ink);
 }
 
+void K10_Box(unsigned x, unsigned y, unsigned w, unsigned h, K10_Ink_t ink)
+{
+    K10_Fill(x + 1u, y, w - 2u, 1, ink);
+    K10_Fill(x, y + 1u, w, h - 2u, ink);
+    K10_Fill(x + 1u, y + h - 1u, w - 2u, 1, ink);
+}
+
 // every second pixel
 void K10_Dots(unsigned x, unsigned y, unsigned length, bool vertical)
 {

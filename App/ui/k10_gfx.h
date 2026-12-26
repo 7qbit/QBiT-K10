@@ -26,6 +26,7 @@ typedef enum { K10_SET, K10_CLEAR, K10_XOR } K10_Ink_t;
 
 void     K10_Pixel(unsigned x, unsigned y, K10_Ink_t ink);
 void     K10_Fill(unsigned x, unsigned y, unsigned w, unsigned h, K10_Ink_t ink);
+void     K10_Box(unsigned x, unsigned y, unsigned w, unsigned h, K10_Ink_t ink);   // Fill without the corners
 void     K10_Dots(unsigned x, unsigned y, unsigned length, bool vertical);
 void     K10_Frame(unsigned x, unsigned y, unsigned w, unsigned h, unsigned thickness);
 void     K10_Text(unsigned x, unsigned y, const char *text);

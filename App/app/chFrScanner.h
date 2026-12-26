@@ -10,6 +10,7 @@
 // that we are in a process of scanning channels/frequencies
 extern int8_t            gScanStateDir;
 extern bool              gScanKeepResult;
+void CHFRSCANNER_KeepCurrent(void);    // Stop() then stays on the present frequency / channel
 extern bool              gScanPauseMode;
 
 #ifdef ENABLE_SCAN_RANGES

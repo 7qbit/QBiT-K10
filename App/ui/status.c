@@ -80,8 +80,7 @@ static __attribute__((always_inline)) inline void UI_DrawStatusBattery(uint8_t *
     UI_DrawBattery(line + x, gBatteryDisplayLevel, gLowBatteryBlink);
 
 #ifdef ENABLE_K10
-    /* percent, in the small font like the rest of the bar (the slot is four characters wide) */
-    sprintf(str, "%u%%", MIN(BATTERY_VoltsToPercent(gBatteryVoltageAverage), 100u));
+    (void)str;                          // the percentage follows in UI_DisplayStatus
 #else
     if (gSetting_battery_text == 1) {
         const uint16_t voltage = MIN(gBatteryVoltageAverage, 999);
@@ -91,10 +90,10 @@ static __attribute__((always_inline)) inline void UI_DrawStatusBattery(uint8_t *
     } else {
         return;
     }
-#endif
 
     x -= FONT_SMALL_PITCH * strlen(str);
     UI_PrintStringSmallBufferNormal(str, line + x);
+#endif
 }
 
 void UI_DisplayStatus()
@@ -111,6 +110,9 @@ void UI_DisplayStatus()
     unsigned int x1   = 0;
 
     char str[8] = "";
+#ifdef ENABLE_K10
+    unsigned keep = 0;      // columns with a 3 x 5 label, already small
+#endif
 
 #ifdef ENABLE_FEAT_F4HWN_RXTX_LOG
     // The filter label reuses the leftmost slot (pixels 2..16) normally
@@ -122,6 +124,9 @@ void UI_DisplayStatus()
         const uint8_t end = (filter[2] == 0) ? 10 : 14;
 
         GUI_DisplaySmallestInverse(filter, 2, 0, true, true, end);
+#ifdef ENABLE_K10
+        keep = end + 1u;
+#endif
     }
 #endif
 
@@ -222,6 +227,9 @@ void UI_DisplayStatus()
 
 #ifdef ENABLE_FEAT_F4HWN
                 GUI_DisplaySmallestInverse(str, 2, 0, true, true, end);
+#ifdef ENABLE_K10
+                keep = end + 1u;
+#endif
 #else
                 GUI_DisplaySmallest(str, 2, 1, true, true);
 
@@ -419,6 +427,15 @@ void UI_DisplayStatus()
 #endif
 
     UI_DrawStatusBattery(line, str);
+
+#ifdef ENABLE_K10
+    /* the bar one pixel lower in height: row 4 goes, what is below moves up */
+    for (unsigned i = keep; i < LCD_WIDTH; i++)
+        line[i] = (uint8_t)((line[i] & 0x0Fu) | ((line[i] & 0xE0u) >> 1));
+
+    sprintf(str, "%u%%", MIN(BATTERY_VoltsToPercent(gBatteryVoltageAverage), 100u));
+    GUI_DisplaySmallest(str, (uint8_t)(LCD_WIDTH - sizeof(BITMAP_BatteryLevel1) - 4u * strlen(str)), 1, true, true);
+#endif
 
 #ifdef ENABLE_FEAT_F4HWN_MENU_CAT
     if (gScreenToDisplay == DISPLAY_MENU) {
