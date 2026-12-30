@@ -9,7 +9,7 @@ Firmware for the Quansheng UV-K10 Pro, a fork of
 [F4HWN](https://github.com/armel/uv-k1-k5v3-firmware-custom) v7.0.0 based on the
 [K10 Pro port by f0c](https://github.com/f0c/uv-k10-pro-firmware-custom) 1.1.0 (`2e5a9629`).
 
-Version `v1.4.0<F7`, stable. It has been tested on a real radio.
+Version `v1.5.0<F7`, stable. It has been tested on a real radio.
 Releases can transmit, see [Transmitting](#transmitting).
 
 **Help to make it better:** please test it, and report bugs, problems and wishes in the
@@ -73,6 +73,13 @@ The power switch does not cut the supply; the firmware has to watch PB7.
 </p>
 
 ## Changelog
+
+### `v1.5.0<F7` (changes since `v1.4.0<F7`)
+
+- Clock: the set-time screen uses the small font, so time and key hint no longer overlap
+- Clock: date and time in the menu preview fit beside the menu list
+- System information (menu preview): the name on a dark bar, version and voltage in a new
+  medium-size font
 
 ### `v1.4.0<F7` (changes since `v1.3.0<F7`)
 
