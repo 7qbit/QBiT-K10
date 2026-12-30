@@ -97,6 +97,68 @@ void K10_TextBold(unsigned x, unsigned y, const char *s)
     text(x, y, s, FONT_SMALL_BOLD);
 }
 
+// one byte per row, the leftmost pixel is bit (width - 1)
+typedef struct {
+    char    c;
+    uint8_t width;
+    uint8_t rows[6];
+} midGlyph_t;
+
+static const midGlyph_t kMid[] = {
+    { '0', 4, { 0x6, 0x9, 0x9, 0x9, 0x9, 0x6 } },
+    { '1', 4, { 0x2, 0x6, 0x2, 0x2, 0x2, 0x7 } },
+    { '2', 4, { 0x6, 0x9, 0x1, 0x2, 0x4, 0xF } },
+    { '3', 4, { 0xE, 0x1, 0x6, 0x1, 0x1, 0xE } },
+    { '4', 4, { 0x2, 0x6, 0xA, 0xF, 0x2, 0x2 } },
+    { '5', 4, { 0xF, 0x8, 0xE, 0x1, 0x1, 0xE } },
+    { '6', 4, { 0x6, 0x8, 0xE, 0x9, 0x9, 0x6 } },
+    { '7', 4, { 0xF, 0x1, 0x2, 0x2, 0x4, 0x4 } },
+    { '8', 4, { 0x6, 0x9, 0x6, 0x9, 0x9, 0x6 } },
+    { '9', 4, { 0x6, 0x9, 0x9, 0x7, 0x1, 0x6 } },
+    { '.', 2, { 0x0, 0x0, 0x0, 0x0, 0x3, 0x3 } },
+    { '<', 4, { 0x1, 0x2, 0x4, 0x4, 0x2, 0x1 } },
+    { 'F', 4, { 0xF, 0x8, 0xE, 0x8, 0x8, 0x8 } },
+    { 'V', 4, { 0x9, 0x9, 0x9, 0x9, 0x6, 0x6 } },
+    { 'v', 4, { 0x0, 0x0, 0x9, 0x9, 0x6, 0x6 } },
+};
+
+static const midGlyph_t *midGlyph(char c)
+{
+    for (unsigned i = 0; i < sizeof(kMid) / sizeof(kMid[0]); i++)
+        if (kMid[i].c == c)
+            return &kMid[i];
+    return NULL;
+}
+
+// characters without a glyph are skipped
+void K10_TextMid(unsigned x, unsigned y, const char *s)
+{
+    for (; *s; s++) {
+        const midGlyph_t *g = midGlyph(*s);
+
+        if (g == NULL)
+            continue;
+        for (unsigned j = 0; j < 6u; j++)
+            for (unsigned i = 0; i < g->width; i++)
+                if (g->rows[j] & (1u << (g->width - 1u - i)))
+                    K10_Pixel(x + i, y + j, K10_SET);
+        x += g->width + 1u;
+    }
+}
+
+unsigned K10_TextMidWidth(const char *s)
+{
+    unsigned width = 0;
+
+    for (; *s; s++) {
+        const midGlyph_t *g = midGlyph(*s);
+
+        if (g != NULL)
+            width += g->width + 1u;
+    }
+    return width ? width - 1u : 0;
+}
+
 // Segmented level bar: blocks of 4 px, the rest of the scale dotted
 void K10_Segments(unsigned x, unsigned y, unsigned w, unsigned h, unsigned percent)
 {

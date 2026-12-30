@@ -32,6 +32,9 @@ void     K10_Frame(unsigned x, unsigned y, unsigned w, unsigned h, unsigned thic
 void     K10_Text(unsigned x, unsigned y, const char *text);
 void     K10_TextBold(unsigned x, unsigned y, const char *text);
 unsigned K10_TextWidth(const char *text);
+// 6 px high, between the 3 x 5 font and K10_Text; only "0-9 . < F V v"
+void     K10_TextMid(unsigned x, unsigned y, const char *text);
+unsigned K10_TextMidWidth(const char *text);
 void     K10_Segments(unsigned x, unsigned y, unsigned w, unsigned h, unsigned percent);
 
 #endif

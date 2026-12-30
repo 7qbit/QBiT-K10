@@ -1565,11 +1565,11 @@ void UI_DisplayMenu(void)
                 char volts[8];
 
                 sprintf(volts, "%u.%02uV", gBatteryVoltageAverage / 100, gBatteryVoltageAverage % 100);
-                K10_Text(centre - K10_TextWidth(K10_FIRMWARE_NAME) / 2u, 16, K10_FIRMWARE_NAME);
-                GUI_DisplaySmallest(version, (uint8_t)(centre - strlen(version) * 2u), 27, false, true);
-                const unsigned x = centre - K10_TextWidth(volts) / 2u;
-                K10_Text(x, 40, volts);
-                K10_Box(x - 3u, 39, K10_TextWidth(volts) + 6u, 9, K10_XOR);
+                const unsigned x = centre - K10_TextWidth(K10_FIRMWARE_NAME) / 2u;
+                K10_Text(x, 16, K10_FIRMWARE_NAME);
+                K10_Box(x - 3u, 15, K10_TextWidth(K10_FIRMWARE_NAME) + 6u, 9, K10_XOR);
+                K10_TextMid(centre - K10_TextMidWidth(version) / 2u, 28, version);
+                K10_TextMid(centre - K10_TextMidWidth(volts) / 2u, 40, volts);
                 already_printed = true;
 #else
                 sprintf(String, "%s\n%s", AUTHOR_STRING_2, DISPLAY_VERSION_STRING_2);
@@ -1943,6 +1943,10 @@ void UI_DisplayMenu(void)
         unsigned int lines = 1;
         unsigned int len   = strlen(String);
         bool         small = false;
+#ifdef ENABLE_K10
+        // "YYYY-MM-DD" does not fit beside the menu list in the big font
+        small = (m == MENU_K10_CLOCK);
+#endif
 
         if (String[0] != '\0')
         {

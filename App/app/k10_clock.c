@@ -18,6 +18,7 @@
 #include "external/printf/printf.h"
 #include "misc.h"
 #include "ui/helper.h"
+#include "ui/k10_gfx.h"
 #include "ui/ui.h"
 #include "py32f071_ll_bus.h"
 #include "py32f071_ll_pwr.h"
@@ -209,28 +210,38 @@ void K10_Clock_EditStart(void)
     gUpdateDisplay = true;
 }
 
+/* one centred line in the small font, returns its left edge */
+static unsigned edit_line(unsigned y, const char *text)
+{
+    const unsigned x = (128u - K10_TextWidth(text)) / 2u;
+
+    K10_Text(x, y, text);
+    return x;
+}
+
 void K10_Clock_EditDraw(void)
 {
-    char s[24];
+    char date[16], time[8], tz[16];
+
     UI_DisplayClear();
-    UI_PrintString("SET TIME", 0, 127, 0, 8);
-    K10_Clock_TzText(s, gK10TzIdx);
-    UI_PrintStringSmallNormal(s, 0, 127, 2);
-    sprintf(s, "%.4s-%.2s-%.2s", gDig, gDig + 4, gDig + 6);
-    UI_PrintString(s, 0, 127, 3, 8);
-    sprintf(s, "%.2s:%.2s", gDig + 8, gDig + 10);
-    UI_PrintString(s, 0, 127, 5, 8);
-    /* cursor under the digit being typed */
-    {
-        const uint8_t row = gPos < 8 ? 3 : 5;
-        const char *line = gPos < 8 ? "0000-00-00" : "00:00";
-        const uint8_t len = (uint8_t)strlen(line);
-        const uint8_t x0 = (uint8_t)((128 - len * 8) / 2);
-        uint8_t idx = gPos < 8 ? (uint8_t)(gPos + (gPos >= 4) + (gPos >= 6)) : (uint8_t)(gPos - 8 + (gPos >= 10));
-        for (uint8_t x = 0; x < 7; x++)
-            gFrameBuffer[row + 1][x0 + idx * 8 + x] |= 0x80;
-    }
-    UI_PrintStringSmallNormal("MENU ok  EXIT quit", 0, 127, 6);
+
+    K10_TextBold((128u - K10_TextWidth("SET TIME")) / 2u, 1, "SET TIME");
+    K10_Clock_TzText(tz, gK10TzIdx);
+    edit_line(11, tz);
+
+    sprintf(date, "%.4s-%.2s-%.2s", gDig, gDig + 4, gDig + 6);
+    sprintf(time, "%.2s:%.2s", gDig + 8, gDig + 10);
+    const unsigned dateX = edit_line(22, date);
+    const unsigned timeX = edit_line(34, time);
+
+    /* cursor under the digit being typed, skipping the separators */
+    const bool     inDate = gPos < 8;
+    const unsigned column = inDate ? gPos + (gPos >= 4) + (gPos >= 6)
+                                   : gPos - 8u + (gPos >= 10);
+    K10_Fill((inDate ? dateX : timeX) + column * K10_TEXT_PITCH, inDate ? 30 : 42,
+             K10_TEXT_PITCH - 1u, 2, K10_SET);
+
+    edit_line(48, "MENU ok  EXIT quit");
     ST7565_BlitFullScreen();
 }
 
